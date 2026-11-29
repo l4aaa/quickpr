@@ -33,6 +33,7 @@ services:
     build:
       context: .
       dockerfile: src/Worker/Dockerfile
+    restart: unless-stopped
     environment: *app-env
     secrets: [github-app-key]
     depends_on: *app-deps

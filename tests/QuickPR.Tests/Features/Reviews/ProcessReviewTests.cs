@@ -206,6 +206,24 @@ public class ProcessReviewTests(ApiFixture api) : IAsyncLifetime
         await AssertQueuesEmpty();
     }
 
+    [Fact]
+    public async Task Stops_the_worker_when_the_broker_closes_its_channel()
+    {
+        var worker = await StartWorker();
+        var stopping = new TaskCompletionSource();
+        worker.Host.Services.GetRequiredService<IHostApplicationLifetime>()
+            .ApplicationStopping.Register(() => stopping.TrySetResult());
+        await Eventually(async () => await _channel.ConsumerCountAsync(ReviewQueues.Requested.Name) == 1);
+
+        var connection = await worker.Host.Services.GetRequiredService<RabbitMqConnection>().Get(CancellationToken.None);
+        await connection.CloseAsync();
+
+        await stopping.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => worker.Host.StopAsync());
+        Assert.StartsWith("RabbitMQ closed the review channel", error.Message);
+        worker.Host.Dispose();
+    }
+
     private async Task<Worker> StartWorker()
     {
         var builder = Host.CreateApplicationBuilder();
@@ -268,6 +286,8 @@ public class ProcessReviewTests(ApiFixture api) : IAsyncLifetime
 
     private sealed class Worker(IHost host) : IAsyncDisposable
     {
+        public IHost Host => host;
+
         public async ValueTask DisposeAsync()
         {
             await Task.Delay(300);
