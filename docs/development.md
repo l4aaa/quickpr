@@ -71,8 +71,12 @@ Deliveries are not queued while the forwarder is stopped. The smee channel page 
 
 ## Not wired yet
 
-- The worker has no features, so jobs wait in the `review.requested` queue.
+- The worker does not start its consumer until reviews can be generated and posted, so jobs wait in the `review.requested` queue.
 - `dotnet run --project src/Api` needs reachable PostgreSQL, Redis and RabbitMQ (`ConnectionStrings__Postgres`, `__Redis`, `__RabbitMq`) and `GitHub__WebhookSecret`, `GitHub__ClientId` and `GitHub__ClientSecret`. Compose does not publish those ports.
+
+## Review jobs
+
+The consumer takes one job at a time from `review.requested` and acknowledges it after the result is saved. A failed job waits in `review.retry` and returns to `review.requested`. After the last attempt, or if the message is malformed, it goes to `review.dead`. To replay a dead job, move it back to `review.requested` in the RabbitMQ UI.
 
 ## Sign-in
 

@@ -8,5 +8,5 @@ public interface IReviewStore
 
     Task<Review> GetOrCreateReview(QueueReviewCommand command, CancellationToken cancellationToken);
 
-    Task CompleteDelivery(string deliveryId, Review review, CancellationToken cancellationToken);
+    Task CompleteDelivery(string deliveryId, Guid reviewId, CancellationToken cancellationToken);
 }

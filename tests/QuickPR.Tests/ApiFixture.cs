@@ -19,6 +19,13 @@ public class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
 
     public string RabbitMqConnectionString => _rabbitMq.GetConnectionString();
 
+    public string ConnectionString(string name) => name switch
+    {
+        "Postgres" => _postgres.GetConnectionString(),
+        "Redis" => _redis.GetConnectionString(),
+        _ => RabbitMqConnectionString
+    };
+
     public Task InitializeAsync() =>
         Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync(), _rabbitMq.StartAsync());
 

@@ -29,6 +29,7 @@ public class QuickPrDbContext(DbContextOptions<QuickPrDbContext> options) : DbCo
         {
             review.Property(r => r.Id).ValueGeneratedNever();
             review.Property(r => r.HeadSha);
+            review.Ignore(r => r.IsCompleted);
             review.Property(r => r.Status).HasConversion<string>();
             review.HasOne<PullRequest>().WithMany().HasForeignKey(r => r.PullRequestId);
             review.HasIndex(r => new { r.PullRequestId, r.HeadSha }).IsUnique();

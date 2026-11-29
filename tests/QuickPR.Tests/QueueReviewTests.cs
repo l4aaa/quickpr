@@ -7,8 +7,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using QuickPR.Application.Reviews.QueueReview;
 using QuickPR.Domain.Reviews;
+using QuickPR.Infrastructure.Messaging;
 using QuickPR.Infrastructure.Persistence;
-using QuickPR.Infrastructure.Reviews.QueueReview;
 using RabbitMQ.Client;
 
 namespace QuickPR.Tests;
@@ -106,6 +106,19 @@ public class QueueReviewTests(ApiFixture api) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Queueing_does_not_overwrite_progress_made_while_the_job_was_published()
+    {
+        await using var racing = api.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<IReviewQueue>(
+                provider => new WorkerWinsQueue(provider.GetRequiredService<IServiceScopeFactory>()))));
+
+        var response = await Deliver(racing, NewDelivery(), Payload("opened"));
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        Assert.Equal(ReviewStatus.Running, Assert.Single(await Reviews()).Status);
+    }
+
+    [Fact]
     public async Task Delivery_is_refused_while_the_same_commit_is_locked()
     {
         var reviewLock = api.Services.GetRequiredService<IReviewLock>();
@@ -167,16 +180,28 @@ public class QueueReviewTests(ApiFixture api) : IAsyncLifetime
         await using var connection = await new ConnectionFactory { Uri = new Uri(api.RabbitMqConnectionString) }
             .CreateConnectionAsync();
         await using var channel = await connection.CreateChannelAsync();
-        await channel.QueueDeclareAsync(RabbitMqReviewQueue.Name, durable: true, exclusive: false, autoDelete: false);
+        await channel.Declare(ReviewQueues.Requested, CancellationToken.None);
 
         var reviewIds = new List<Guid>();
-        while (await channel.BasicGetAsync(RabbitMqReviewQueue.Name, autoAck: true) is { } message)
+        while (await channel.BasicGetAsync(ReviewQueues.Requested.Name, autoAck: true) is { } message)
         {
             using var json = JsonDocument.Parse(message.Body);
             reviewIds.Add(json.RootElement.GetProperty("reviewId").GetGuid());
         }
 
         return reviewIds;
+    }
+
+    private sealed class WorkerWinsQueue(IServiceScopeFactory scopes) : IReviewQueue
+    {
+        public async Task Publish(Guid reviewId, CancellationToken cancellationToken)
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<QuickPrDbContext>().Reviews
+                .Where(review => review.Id == reviewId)
+                .ExecuteUpdateAsync(
+                    update => update.SetProperty(review => review.Status, ReviewStatus.Running), cancellationToken);
+        }
     }
 
     private sealed class FailingQueue : IReviewQueue

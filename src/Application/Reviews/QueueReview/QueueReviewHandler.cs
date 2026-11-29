@@ -27,11 +27,10 @@ public class QueueReviewHandler(IReviewStore store, IReviewLock reviewLock, IRev
         if (review.Status == ReviewStatus.Pending)
         {
             await queue.Publish(review.Id, cancellationToken);
-            review.MarkQueued();
             result = QueueReviewResult.Queued;
         }
 
-        await store.CompleteDelivery(command.DeliveryId, review, cancellationToken);
+        await store.CompleteDelivery(command.DeliveryId, review.Id, cancellationToken);
         return result;
     }
 }
