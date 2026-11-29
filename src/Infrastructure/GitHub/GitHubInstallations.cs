@@ -5,7 +5,7 @@ using StackExchange.Redis;
 
 namespace QuickPR.Infrastructure.GitHub;
 
-public class GitHubInstallations(
+internal class GitHubInstallations(
     [FromKeyedServices("GitHub")] HttpMessageHandler gitHub,
     GitHubAppToken appToken,
     IConnectionMultiplexer redis)

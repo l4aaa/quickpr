@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace QuickPR.Infrastructure.GitHub;
 
-public class GitHubAppToken(GitHubAppOptions options, TimeProvider time)
+internal class GitHubAppToken(GitHubAppOptions options, TimeProvider time)
 {
     private static readonly TimeSpan ClockDrift = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(9);

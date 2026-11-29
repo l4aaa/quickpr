@@ -5,7 +5,7 @@ using QuickPR.Domain.Reviews;
 
 namespace QuickPR.Infrastructure.Persistence;
 
-public class QuickPrDbContext(DbContextOptions<QuickPrDbContext> options) : DbContext(options)
+internal class QuickPrDbContext(DbContextOptions<QuickPrDbContext> options) : DbContext(options)
 {
     public DbSet<Repository> Repositories => Set<Repository>();
 

@@ -20,7 +20,7 @@ ASP.NET Core 11 API, .NET 11 worker, React 19 + TypeScript on Vite (npm), Postgr
 | `src/Api` | Webhook intake, REST API, SignalR hub |
 | `src/Worker` | Review job consumer |
 | `web` | React dashboard (Dockerfile and nginx.conf included) |
-| `tests/QuickPR.Tests` | xUnit tests against PostgreSQL, Redis and RabbitMQ containers (Docker required) |
+| `tests/QuickPR.Tests` | xUnit tests against PostgreSQL, Redis and RabbitMQ containers (Docker required), grouped under `Features`, with fixtures in `Shared` |
 | `docs` | `spec.md` and `development.md` |
 | `.github` | CI, publish workflow, Dependabot, PR template |
 
@@ -44,8 +44,13 @@ With compose, the dashboard is on http://localhost:8080 and the RabbitMQ UI on h
 ## Architecture rules
 
 - Clean Architecture: dependencies point inward. `Domain` depends on nothing, `Application` only on `Domain`, `Infrastructure` implements `Application` interfaces, and `Api` and `Worker` wire them together.
-- Vertical slices: inside each layer, group by feature and use case with matching folder names (`Reviews/QueueReview`). No shared `Commands`, `Handlers` or `Services` folders. One slice does not call another's handler.
-- CQRS: commands write and queries read, one handler each, without a mediator library. Endpoints and consumers only translate and call a handler.
+- Vertical slices: `Application`, `Infrastructure`, `Api` and `Worker` group code under `Features/<Feature>/<UseCase>`, with matching names across layers (`Features/Reviews/QueueReview`). `Domain` is grouped by entity. No `Commands`, `Handlers` or `Services` folders. One slice does not call another's handler.
+- Code stays in its slice until a second use case needs it, then moves to the feature's `Shared` folder (such as `Features/Reviews/Shared`). Keep `Shared` small. Common technical code lives in `Infrastructure/Persistence`, `Messaging` and `GitHub`, and API-wide setup in `Api/Security`.
+- CQRS: commands write and queries read, one handler each, one database, no mediator library.
+- HTTP uses one controller per use case with a single `Handle` action, named `<UseCase>Controller`, with the full route on the action. They do not use `[ApiController]`, so error responses have empty bodies. Controllers and consumers only translate, call a handler and settle the result. Sign-in, sign-out and the current user are web session concerns with no handler. `/health` stays in `Program.cs`.
+- Each feature registers its own services in `Infrastructure` (`<UseCase>Registration`). Shared setup is `AddSharedInfrastructure` and `AddGitHubApp`.
+- Keep `Infrastructure` classes `internal` so controllers cannot use them directly. Public: registration, options, and `Messaging` (the worker's consumer uses it). Tests have `InternalsVisibleTo`.
+- Queueing moves a review from `Pending` to `Queued` with a conditional update in `QueueReviewStore`, not through the entity, so it cannot overwrite a consumer's progress.
 - The API only verifies, dedupes, queues and returns 202. Workers do everything slow. GitHub never waits on the LLM.
 - Workers do not host SignalR. They publish progress to RabbitMQ and the API relays it.
 - Consumers ack manually after saving, are idempotent, and drop stale jobs by checking the PR head SHA before posting.
