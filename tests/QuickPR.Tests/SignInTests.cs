@@ -1,19 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text;
-using Microsoft.AspNetCore.Authentication.OAuth;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.WebUtilities;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace QuickPR.Tests;
 
 [Collection(ApiCollection.Name)]
 public class SignInTests(ApiFixture api)
 {
-    private const string AccessToken = "user-access-token";
-
     [Fact]
     public async Task Current_user_requires_sign_in()
     {
@@ -42,14 +35,14 @@ public class SignInTests(ApiFixture api)
     {
         var client = CreateClient();
 
-        var callback = await SignIn(client);
+        var callback = await FakeGitHub.SignIn(client);
 
         Assert.Equal("/", callback.Headers.Location?.OriginalString);
         var cookie = Assert.Single(SetCookies(callback), c => c.StartsWith("quickpr-session="));
         Assert.Contains("httponly", cookie);
         Assert.Contains("secure", cookie);
         Assert.Contains("samesite=lax", cookie);
-        Assert.DoesNotContain(AccessToken, cookie);
+        Assert.DoesNotContain(FakeGitHub.AccessToken, cookie);
         var expires = DateTimeOffset.Parse(cookie.Split("expires=")[1].Split(';')[0]);
         Assert.InRange(expires - DateTimeOffset.UtcNow, TimeSpan.FromMinutes(55), TimeSpan.FromMinutes(61));
 
@@ -83,7 +76,7 @@ public class SignInTests(ApiFixture api)
     public async Task Cancelling_on_GitHub_returns_to_the_dashboard_without_a_session()
     {
         var client = CreateClient();
-        var state = await StartSignIn(client);
+        var state = await FakeGitHub.StartSignIn(client);
 
         var response = await client.GetAsync($"/api/auth/callback?error=access_denied&state={state}");
 
@@ -95,7 +88,7 @@ public class SignInTests(ApiFixture api)
     public async Task Sign_out_ends_the_session()
     {
         var client = CreateClient();
-        await SignIn(client);
+        await FakeGitHub.SignIn(client);
 
         var response = await client.PostAsync("/api/auth/logout", null);
 
@@ -104,49 +97,8 @@ public class SignInTests(ApiFixture api)
     }
 
     private HttpClient CreateClient(string baseAddress = "https://localhost") =>
-        api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-                services.PostConfigure<OAuthOptions>("GitHub", options =>
-                    options.Backchannel = new HttpClient(new FakeGitHub()))))
-            .CreateClient(new WebApplicationFactoryClientOptions
-            {
-                BaseAddress = new Uri(baseAddress),
-                AllowAutoRedirect = false
-            });
-
-    private static async Task<string> StartSignIn(HttpClient client)
-    {
-        var login = await client.GetAsync("/api/auth/login");
-
-        return Uri.EscapeDataString(QueryHelpers.ParseQuery(login.Headers.Location!.Query)["state"].ToString());
-    }
-
-    private static async Task<HttpResponseMessage> SignIn(HttpClient client)
-    {
-        var state = await StartSignIn(client);
-
-        return await client.GetAsync($"/api/auth/callback?code=code&state={state}");
-    }
+        new FakeGitHub().CreateClient(api, baseAddress);
 
     private static IEnumerable<string> SetCookies(HttpResponseMessage response) =>
         response.Headers.TryGetValues("Set-Cookie", out var cookies) ? cookies : [];
-
-    private sealed class FakeGitHub : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            var json = request.RequestUri!.AbsoluteUri switch
-            {
-                "https://github.com/login/oauth/access_token" =>
-                    $$"""{"access_token":"{{AccessToken}}","token_type":"bearer","expires_in":3600}""",
-                "https://api.github.com/user"
-                    when request.Headers.Authorization?.Parameter == AccessToken && request.Headers.UserAgent.Count > 0 =>
-                    """{"id":42,"login":"octocat"}""",
-                _ => null
-            };
-
-            return Task.FromResult(json is null
-                ? new HttpResponseMessage(HttpStatusCode.BadRequest)
-                : new HttpResponseMessage { Content = new StringContent(json, Encoding.UTF8, "application/json") });
-        }
-    }
 }

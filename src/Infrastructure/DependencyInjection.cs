@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using QuickPR.Application.Repositories.ListRepositories;
 using QuickPR.Application.Reviews.QueueReview;
 using QuickPR.Infrastructure.Messaging;
 using QuickPR.Infrastructure.Persistence;
+using QuickPR.Infrastructure.Repositories.ListRepositories;
 using QuickPR.Infrastructure.Reviews.QueueReview;
 using StackExchange.Redis;
 
@@ -17,6 +19,9 @@ public static class DependencyInjection
             .AddDbContext<QuickPrDbContext>(options => options.UseNpgsql(connectionString("Postgres")))
             .AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(connectionString("Redis")))
             .AddSingleton(_ => new RabbitMqConnection(connectionString("RabbitMq")))
+            .AddKeyedSingleton<HttpMessageHandler>("GitHub",
+                (_, _) => new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2) })
+            .AddSingleton<IInstalledRepositories, GitHubInstalledRepositories>()
             .AddScoped<IReviewStore, ReviewStore>()
             .AddSingleton<IReviewLock, RedisReviewLock>()
             .AddSingleton<IReviewQueue, RabbitMqReviewQueue>();
