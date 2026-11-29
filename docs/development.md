@@ -53,10 +53,10 @@ GitHub can only reach a public URL, so smee.io forwards deliveries to localhost.
 
 1. Open https://smee.io and start a new channel. The URL is permanent. Put it in `.env` as `SMEE_URL`. Anyone with the URL can read its payloads, so use a test repository and do not commit it.
 2. Use the same URL as the GitHub App's webhook URL.
-3. While testing, run the forwarder. When the API runs with `dotnet run`, it listens on port 5030:
+3. While testing, run the forwarder. With the compose stack, target port 8080. When the API runs with `dotnet run`, use port 5030 and set the `GitHub__WebhookSecret` environment variable.
 
 ```sh
-npx smee-client --url $SMEE_URL --target http://localhost:5030/webhooks/github
+npx smee-client --url <your channel URL> --target http://localhost:8080/webhooks/github
 ```
 
 Deliveries are not queued while the forwarder is stopped. The smee channel page shows recent deliveries and can replay them.
@@ -64,8 +64,8 @@ Deliveries are not queued while the forwarder is stopped. The smee channel page 
 ## Not wired yet
 
 - The compose stack does not mount the private key into the `api` and `worker` containers.
-- nginx proxies only `/api` and `/hubs`, so `/webhooks/github` is not reachable through port 8080 yet.
-- The API and worker contain no features beyond `/health`.
+- Webhooks are verified and logged but not saved or queued.
+- The worker has no features.
 
 ## CI and images
 
