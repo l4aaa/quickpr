@@ -4,7 +4,7 @@ A GitHub App plus web dashboard. Each opened or updated pull request is reviewed
 
 ## Status
 
-M0 in progress. The API has `/health`, OpenAPI and a webhook endpoint that saves a review and queues a job on `review.requested` for pull request events, plus GitHub sign-in (`/api/auth/login`, `me`, `logout`) and `/api/repositories`, which the web app lists. The worker is an empty host, so jobs wait in the queue. Milestones are in `docs/spec.md`; next is M0 (GitHub App registered, webhook verified, sign-in, repo list).
+M0 is complete. The API has `/health`, OpenAPI and a webhook endpoint that saves a review and queues a job on `review.requested` for pull request events, plus GitHub sign-in (`/api/auth/login`, `me`, `logout`) and `/api/repositories`, which the web app lists. The worker is an empty host, so jobs wait in the queue. Milestones are in `docs/spec.md`; next is M1 (MVP review).
 
 ## Stack
 
@@ -67,4 +67,4 @@ With compose, the dashboard is on http://localhost:8080 and the RabbitMQ UI on h
 
 ## Local webhooks
 
-GitHub reaches the machine through a smee.io channel (see `docs/development.md`). The compose stack does not yet mount the private key. That belongs in M0.
+GitHub reaches the machine through a smee.io channel (see `docs/development.md`). Compose mounts the private key read-only at `/run/secrets/github-app-key` in `api` and `worker`. Nothing reads it yet.

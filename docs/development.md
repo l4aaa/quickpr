@@ -5,7 +5,7 @@
 - .NET SDK 11 (pinned in `global.json`), Node 26 with npm, Docker Desktop with the WSL2 backend.
 - GPU (optional): start the stack with `start.ps1`, which picks one of these. Plain `docker compose up` always uses CPU.
   - **NVIDIA:** only the Windows driver is needed. Ollama runs in Docker with the GPU (`docker-compose.nvidia.yml`).
-  - **Intel Arc:** install Ollama on Windows (`winget install Ollama.Ollama`) and leave it running. It uses the Arc GPU through Vulkan, and the containers connect to it (`docker-compose.host-ollama.yml`). `ollama ps` shows whether a loaded model is on the GPU.
+  - **Intel Arc:** install Ollama on Windows (`winget install Ollama.Ollama`) and leave it running. The containers connect to it (`docker-compose.host-ollama.yml`). Ollama can skip integrated GPUs (0.40.19 skipped an Arc 130V). To use one, set the Windows user environment variable `OLLAMA_IGPU_ENABLE` to `1`, then quit and reopen Ollama. It then runs on the GPU through Vulkan. `ollama ps` shows whether a loaded model is on the GPU.
   - **Otherwise:** Ollama runs in Docker on CPU.
 - Cap WSL memory so Postgres, Redis, RabbitMQ, Ollama and the .NET services fit. Create `%USERPROFILE%\.wslconfig`, then run `wsl --shutdown`:
 
@@ -24,13 +24,21 @@ Copy `.env.example` to `.env`. `.env` is gitignored and must never be committed.
 |---|---|
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Postgres credentials, local only |
 | `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS` | RabbitMQ credentials, local only |
-| `OLLAMA_REVIEW_MODEL` | Review model tag. `qwen3.5:4b` is a placeholder, confirm it in M0 |
+| `OLLAMA_REVIEW_MODEL` | Review model tag, `qwen3.5:4b` (see Review model below) |
 | `OLLAMA_EMBED_MODEL` | Embedding model, `nomic-embed-text` (768 dimensions) |
 | `GITHUB_APP_ID` | App ID from the GitHub App settings page |
-| `GITHUB_APP_PRIVATE_KEY_PATH` | Path to the downloaded `.pem`, kept outside the repo |
+| `GITHUB_APP_PRIVATE_KEY_PATH` | Path to the downloaded `.pem`, kept outside the repo. Compose mounts it read-only into `api` and `worker` |
 | `GITHUB_WEBHOOK_SECRET` | Secret entered in the app's webhook settings |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | OAuth credentials of the app, used for sign-in |
 | `SMEE_URL` | Your smee.io channel URL, see below |
+
+## Review model
+
+`qwen3.5:4b` is the review model. Tried with Ollama 0.40.19 on an Arc 130V, using JSON schema output, thinking off, an 8k context and one to three runs of each case:
+
+- On a 14-line diff it returned valid JSON and found two of three planted bugs. Warm runs took about 21 seconds on CPU and 14 on the GPU.
+- On a chunk of about 2,100 tokens without a findings limit, a GPU run hit a 1,500-token output cap and returned truncated JSON. With at most five findings, two GPU runs returned valid JSON in 25 to 30 seconds. A CPU test without an output cap or findings limit did not finish in 10 minutes.
+- Some findings were wrong. Review quality is not a goal, but M1 must limit both output length and the number of findings, and validate the JSON.
 
 ## Registering the GitHub App
 
@@ -63,7 +71,6 @@ Deliveries are not queued while the forwarder is stopped. The smee channel page 
 
 ## Not wired yet
 
-- The compose stack does not mount the private key into the `api` and `worker` containers.
 - The worker has no features, so jobs wait in the `review.requested` queue.
 - `dotnet run --project src/Api` needs reachable PostgreSQL, Redis and RabbitMQ (`ConnectionStrings__Postgres`, `__Redis`, `__RabbitMq`) and `GitHub__WebhookSecret`, `GitHub__ClientId` and `GitHub__ClientSecret`. Compose does not publish those ports.
 
