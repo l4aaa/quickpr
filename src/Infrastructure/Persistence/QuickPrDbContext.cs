@@ -1,0 +1,37 @@
+using Microsoft.EntityFrameworkCore;
+using QuickPR.Domain.PullRequests;
+using QuickPR.Domain.Repositories;
+using QuickPR.Domain.Reviews;
+
+namespace QuickPR.Infrastructure.Persistence;
+
+public class QuickPrDbContext(DbContextOptions<QuickPrDbContext> options) : DbContext(options)
+{
+    public DbSet<Repository> Repositories => Set<Repository>();
+
+    public DbSet<PullRequest> PullRequests => Set<PullRequest>();
+
+    public DbSet<Review> Reviews => Set<Review>();
+
+    public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Repository>().Property(repository => repository.Id).ValueGeneratedNever();
+
+        modelBuilder.Entity<PullRequest>(pullRequest =>
+        {
+            pullRequest.Property(p => p.Id).ValueGeneratedNever();
+            pullRequest.HasOne<Repository>().WithMany().HasForeignKey(p => p.RepositoryId);
+        });
+
+        modelBuilder.Entity<Review>(review =>
+        {
+            review.Property(r => r.Id).ValueGeneratedNever();
+            review.Property(r => r.HeadSha);
+            review.Property(r => r.Status).HasConversion<string>();
+            review.HasOne<PullRequest>().WithMany().HasForeignKey(r => r.PullRequestId);
+            review.HasIndex(r => new { r.PullRequestId, r.HeadSha }).IsUnique();
+        });
+    }
+}

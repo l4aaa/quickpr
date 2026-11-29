@@ -1,19 +1,19 @@
 using System.Net;
-using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace QuickPR.Tests;
 
-public class WebhookTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+[Collection(ApiCollection.Name)]
+public class WebhookTests(ApiFixture api)
 {
-    private const string Secret = "test-secret";
+    private const string Secret = ApiFixture.Secret;
     private const string Payload = """{"action":"opened","title":"Ünïcode ✓"}""";
 
     [Fact]
     public async Task Valid_signature_is_accepted()
     {
-        var response = await Send(Secret, Payload, Sign(Secret, Payload));
+        var response = await Send(Secret, Payload, ApiFixture.Sign(Secret, Payload));
 
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
     }
@@ -33,7 +33,7 @@ public class WebhookTests(WebApplicationFactory<Program> factory) : IClassFixtur
     [Fact]
     public async Task Tampered_body_is_rejected()
     {
-        var response = await Send(Secret, Payload + " ", Sign(Secret, Payload));
+        var response = await Send(Secret, Payload + " ", ApiFixture.Sign(Secret, Payload));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -41,14 +41,14 @@ public class WebhookTests(WebApplicationFactory<Program> factory) : IClassFixtur
     [Fact]
     public async Task Unconfigured_secret_rejects_even_a_matching_signature()
     {
-        var response = await Send("", Payload, Sign("", Payload));
+        var response = await Send("", Payload, ApiFixture.Sign("", Payload));
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
     }
 
     private Task<HttpResponseMessage> Send(string configuredSecret, string body, string? signature)
     {
-        var client = factory
+        var client = api
             .WithWebHostBuilder(builder => builder.UseSetting("GitHub:WebhookSecret", configuredSecret))
             .CreateClient();
         var request = new HttpRequestMessage(HttpMethod.Post, "/webhooks/github")
@@ -62,8 +62,4 @@ public class WebhookTests(WebApplicationFactory<Program> factory) : IClassFixtur
 
         return client.SendAsync(request);
     }
-
-    private static string Sign(string secret, string body) =>
-        "sha256=" + Convert.ToHexStringLower(
-            HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(body)));
 }

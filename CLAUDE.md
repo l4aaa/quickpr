@@ -4,7 +4,7 @@ A GitHub App plus web dashboard. Each opened or updated pull request is reviewed
 
 ## Status
 
-M0 in progress. The API has `/health`, OpenAPI and a webhook endpoint that verifies and logs deliveries, the worker is an empty host, the web app is the Vite template. Milestones are in `docs/spec.md`; next is M0 (GitHub App registered, webhook verified, sign-in, repo list).
+M0 in progress. The API has `/health`, OpenAPI and a webhook endpoint that saves a review and queues a job on `review.requested` for pull request events. The worker is an empty host, so jobs wait in the queue, the web app is the Vite template. Milestones are in `docs/spec.md`; next is M0 (GitHub App registered, webhook verified, sign-in, repo list).
 
 ## Stack
 
@@ -20,7 +20,7 @@ ASP.NET Core 11 API, .NET 11 worker, React 19 + TypeScript on Vite (npm), Postgr
 | `src/Api` | Webhook intake, REST API, SignalR hub |
 | `src/Worker` | Review job consumer |
 | `web` | React dashboard (Dockerfile and nginx.conf included) |
-| `tests/QuickPR.Tests` | xUnit tests, `WebApplicationFactory` smoke test |
+| `tests/QuickPR.Tests` | xUnit tests against PostgreSQL, Redis and RabbitMQ containers (Docker required) |
 | `docs` | `spec.md` and `development.md` |
 | `.github` | CI, publish workflow, Dependabot, PR template |
 
@@ -37,7 +37,9 @@ docker compose --env-file .env.example build api worker web
 pwsh ./start.ps1
 ```
 
-The API runs on http://localhost:5030 with `dotnet run --project src/Api`. With compose, the dashboard is on http://localhost:8080 and the RabbitMQ UI on http://localhost:15672.
+The API applies EF Core migrations at startup. Add one with `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/Infrastructure --output-dir Persistence/Migrations`.
+
+With compose, the dashboard is on http://localhost:8080 and the RabbitMQ UI on http://localhost:15672.
 
 ## Architecture rules
 

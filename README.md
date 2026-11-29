@@ -26,7 +26,7 @@ pwsh ./start.ps1
 
 The dashboard is served on http://localhost:8080 and the RabbitMQ management UI on http://localhost:15672.
 
-Run the pieces without Docker:
+Run the tests (Docker must be running) and the web dev server:
 
 ```sh
 dotnet test
@@ -37,6 +37,9 @@ cd web && npm ci && npm run dev
 
 | Path | Contents |
 |---|---|
+| `src/Domain` | Entities and their rules |
+| `src/Application` | Command and query handlers |
+| `src/Infrastructure` | PostgreSQL, Redis and RabbitMQ |
 | `src/Api` | Webhook intake, REST API, SignalR |
 | `src/Worker` | Review job consumer |
 | `web` | React dashboard |
