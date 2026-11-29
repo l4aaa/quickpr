@@ -10,6 +10,7 @@ public class ReviewAnalyzerTests
     private readonly Review _review = new(Guid.NewGuid(), 1, "head");
     private readonly FakeModel _model = new();
     private readonly FakeFindingStore _store = new();
+    private readonly ManualClock _clock = new();
 
     [Fact]
     public async Task Saves_a_finding_that_points_at_an_added_line()
@@ -155,7 +156,7 @@ public class ReviewAnalyzerTests
         _model.Respond = _ => throw new TaskCanceledException("Cancelled", null, cancelled.Token);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new ReviewAnalyzer(_model, _store).Analyze(_review, [AddedFile("a", "x")], cancelled.Token));
+            new ReviewAnalyzer(_model, _store, _clock).Analyze(_review, [AddedFile("a", "x")], cancelled.Token));
 
         Assert.Single(_model.Requests);
     }
@@ -185,6 +186,21 @@ public class ReviewAnalyzerTests
     }
 
     [Fact]
+    public async Task Stops_starting_chunks_once_the_time_limit_is_reached()
+    {
+        _model.Respond = _ =>
+        {
+            _clock.Advance(TimeSpan.FromMinutes(11));
+            return Response(Item(1, "x = 1"));
+        };
+
+        var result = await Analyze([.. Enumerable.Range(1, 5).Select(n => AddedFile($"{n}", "x = 1"))]);
+
+        Assert.Equal((2, 0, 3), (result.ReviewedChunks, result.FailedChunks, result.OmittedChunks));
+        Assert.Equal(2, _store.Saved!.Count);
+    }
+
+    [Fact]
     public async Task Sends_the_versioned_prompt_and_numbered_diff_without_language_rules()
     {
         await Analyze(AddedFile("main.zig", "const x = 1;"));
@@ -198,7 +214,7 @@ public class ReviewAnalyzerTests
     }
 
     private Task<AnalysisResult> Analyze(params ReviewableFile[] files) =>
-        new ReviewAnalyzer(_model, _store).Analyze(_review, files, CancellationToken.None);
+        new ReviewAnalyzer(_model, _store, _clock).Analyze(_review, files, CancellationToken.None);
 
     private static ReviewableFile AddedFile(string path, params string[] added) =>
         new(path, $"@@ -0,0 +1,{added.Length} @@\n{string.Join('\n', added.Select(line => "+" + line))}");
@@ -219,6 +235,15 @@ public class ReviewAnalyzerTests
             Requests.Add(request);
             return Task.FromResult(Respond(request));
         }
+    }
+
+    private sealed class ManualClock : TimeProvider
+    {
+        private DateTimeOffset _now = DateTimeOffset.UnixEpoch;
+
+        public void Advance(TimeSpan time) => _now += time;
+
+        public override DateTimeOffset GetUtcNow() => _now;
     }
 
     private sealed class FakeFindingStore : IFindingStore

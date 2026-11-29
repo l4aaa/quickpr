@@ -16,7 +16,7 @@ public class ReviewComposerTests
         Assert.StartsWith($"<!-- quickpr-review:{ReviewId} -->\n", draft.Body);
         Assert.Contains("QuickPR found 1 possible problem.", draft.Body);
         Assert.Contains("- 1 of 6 parts of the diff could not be reviewed.", draft.Body);
-        Assert.Contains("- 2 of 6 parts of the diff were not reviewed because the pull request is large.", draft.Body);
+        Assert.Contains("- 2 of 6 parts of the diff were not reviewed because of the size and time limits.", draft.Body);
         Assert.Contains("- 4 findings were dropped", draft.Body);
         Assert.Contains("- 5 findings were left out because they were already posted", draft.Body);
     }
