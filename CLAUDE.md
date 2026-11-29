@@ -4,7 +4,7 @@ A GitHub App plus web dashboard. Each opened or updated pull request is reviewed
 
 ## Status
 
-Scaffold only. The API has `/health` and OpenAPI, the worker is an empty host, the web app is the Vite template. Milestones are in `docs/spec.md`; next is M0 (GitHub App registered, webhook verified, sign-in, repo list).
+M0 in progress. The API has `/health`, OpenAPI and a webhook endpoint that verifies and logs deliveries, the worker is an empty host, the web app is the Vite template. Milestones are in `docs/spec.md`; next is M0 (GitHub App registered, webhook verified, sign-in, repo list).
 
 ## Stack
 
@@ -59,4 +59,4 @@ The API runs on http://localhost:5030 with `dotnet run --project src/Api`. With 
 
 ## Local webhooks
 
-GitHub reaches the machine through a smee.io channel (see `docs/development.md`). The compose stack does not yet mount the private key, and nginx does not yet proxy `/webhooks/github`. Both belong in M0.
+GitHub reaches the machine through a smee.io channel (see `docs/development.md`). The compose stack does not yet mount the private key. That belongs in M0.
