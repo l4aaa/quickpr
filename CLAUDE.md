@@ -4,7 +4,7 @@ A GitHub App plus web dashboard. Each opened or updated pull request is reviewed
 
 ## Status
 
-M0 in progress. The API has `/health`, OpenAPI and a webhook endpoint that saves a review and queues a job on `review.requested` for pull request events. The worker is an empty host, so jobs wait in the queue, the web app is the Vite template. Milestones are in `docs/spec.md`; next is M0 (GitHub App registered, webhook verified, sign-in, repo list).
+M0 in progress. The API has `/health`, OpenAPI and a webhook endpoint that saves a review and queues a job on `review.requested` for pull request events, plus GitHub sign-in (`/api/auth/login`, `me`, `logout`). The worker is an empty host, so jobs wait in the queue, the web app is the Vite template. Milestones are in `docs/spec.md`; next is M0 (GitHub App registered, webhook verified, sign-in, repo list).
 
 ## Stack
 

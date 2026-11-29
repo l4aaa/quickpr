@@ -11,6 +11,7 @@ namespace QuickPR.Tests;
 public class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string Secret = "test-secret";
+    public const string ClientId = "test-client-id";
 
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("pgvector/pgvector:pg19").Build();
     private readonly RedisContainer _redis = new RedisBuilder("redis:8.10").Build();
@@ -38,6 +39,8 @@ public class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:Redis", _redis.GetConnectionString());
         builder.UseSetting("ConnectionStrings:RabbitMq", _rabbitMq.GetConnectionString());
         builder.UseSetting("GitHub:WebhookSecret", Secret);
+        builder.UseSetting("GitHub:ClientId", ClientId);
+        builder.UseSetting("GitHub:ClientSecret", "test-client-secret");
     }
 }
 

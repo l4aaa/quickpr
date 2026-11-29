@@ -21,7 +21,11 @@ services:
     build:
       context: .
       dockerfile: src/Api/Dockerfile
-    environment: *app-env
+    environment:
+      <<: *app-env
+      DataProtection__KeysPath: /keys
+    volumes:
+      - api-keys:/keys
     depends_on: *app-deps
 
   worker:
@@ -97,3 +101,4 @@ volumes:
   postgres-data:
   rabbitmq-data:
   ollama-data:
+  api-keys:
