@@ -3,7 +3,10 @@
 ## Machine
 
 - .NET SDK 11 (pinned in `global.json`), Node 26 with npm, Docker Desktop with the WSL2 backend.
-- NVIDIA GPU: only the Windows driver is needed. Ollama runs on CPU if there is no GPU.
+- GPU (optional): start the stack with `start.ps1`, which picks one of these. Plain `docker compose up` always uses CPU.
+  - **NVIDIA:** only the Windows driver is needed. Ollama runs in Docker with the GPU (`docker-compose.nvidia.yml`).
+  - **Intel Arc:** install Ollama on Windows (`winget install Ollama.Ollama`) and leave it running. It uses the Arc GPU through Vulkan, and the containers connect to it (`docker-compose.host-ollama.yml`). `ollama ps` shows whether a loaded model is on the GPU.
+  - **Otherwise:** Ollama runs in Docker on CPU.
 - Cap WSL memory so Postgres, Redis, RabbitMQ, Ollama and the .NET services fit. Create `%USERPROFILE%\.wslconfig`, then run `wsl --shutdown`:
 
 ```ini

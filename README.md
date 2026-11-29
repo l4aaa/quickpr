@@ -12,14 +12,17 @@ ASP.NET Core 11 API, .NET 11 workers, React 19 + Vite, PostgreSQL 19 with pgvect
 
 - .NET SDK 11
 - Node 26 and npm
-- Docker Desktop (WSL2 backend; an NVIDIA GPU is used by Ollama and it falls back to CPU)
+- Docker Desktop (WSL2 backend)
+- Optional: an NVIDIA GPU, or an Intel Arc GPU with [Ollama for Windows](https://ollama.com/download). Without either, Ollama runs on CPU.
 
 ## Getting started
 
 ```sh
 cp .env.example .env
-docker compose up --build
+pwsh ./start.ps1
 ```
+
+`start.ps1` detects the GPU and runs `docker compose up --build` with the matching setup. Arguments replace `up --build`, for example `pwsh ./start.ps1 down`. Plain `docker compose up --build` always runs Ollama on CPU.
 
 The dashboard is served on http://localhost:8080 and the RabbitMQ management UI on http://localhost:15672.
 
