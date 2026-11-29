@@ -10,15 +10,20 @@ public class ProcessReviewHandler(IProcessReviewStore store, IReviewPipeline pip
             return ProcessReviewResult.NotFound;
         }
 
-        if (review.IsCompleted)
+        if (review.IsFinished)
         {
-            return ProcessReviewResult.AlreadyCompleted;
+            return ProcessReviewResult.AlreadyFinished;
         }
 
         review.Start();
         await store.Save(cancellationToken);
 
-        await pipeline.Run(review, cancellationToken);
+        if (await pipeline.Run(review, cancellationToken) is { } skipReason)
+        {
+            review.Skip(skipReason);
+            await store.Save(cancellationToken);
+            return ProcessReviewResult.Skipped;
+        }
 
         review.Complete();
         await store.Save(cancellationToken);

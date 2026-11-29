@@ -78,6 +78,10 @@ Deliveries are not queued while the forwarder is stopped. The smee channel page 
 
 The consumer takes one job at a time from `review.requested` and acknowledges it after the result is saved. A failed job waits in `review.retry` and returns to `review.requested`. After the last attempt, or if the message is malformed, it goes to `review.dead`. To replay a dead job, move it back to `review.requested` in the RabbitMQ UI.
 
+## Fetching pull requests
+
+The worker side signs in as the GitHub App (`GitHub__AppId` and the mounted key) and caches each installation token in Redis until shortly before it expires. A review is marked `Skipped`, with a reason, if the pull request is closed, has a newer commit, changes more than 20 files or 800 lines, or has no patch to review. Removed files and files without a patch count toward the limits but are not reviewed.
+
 ## Sign-in
 
 Open http://localhost:8080 and sign in. The dashboard lists the repositories where the app is installed and you are an admin. The API does not start without `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.

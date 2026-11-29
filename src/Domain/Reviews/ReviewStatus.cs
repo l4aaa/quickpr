@@ -6,5 +6,6 @@ public enum ReviewStatus
     Queued,
     Running,
     Completed,
+    Skipped,
     Failed
 }
