@@ -31,15 +31,22 @@ public class ReviewStore(QuickPrDbContext db) : IReviewStore
             ON CONFLICT ("PullRequestId", "HeadSha") DO NOTHING
             """, cancellationToken);
 
-        return await db.Reviews.SingleAsync(
+        return await db.Reviews.AsNoTracking().SingleAsync(
             review => review.PullRequestId == pullRequest.Id && review.HeadSha == command.HeadSha,
             cancellationToken);
     }
 
-    public Task CompleteDelivery(string deliveryId, Review review, CancellationToken cancellationToken)
+    public async Task CompleteDelivery(string deliveryId, Guid reviewId, CancellationToken cancellationToken)
     {
-        db.Reviews.Update(review);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        await db.Reviews
+            .Where(review => review.Id == reviewId && review.Status == ReviewStatus.Pending)
+            .ExecuteUpdateAsync(
+                update => update.SetProperty(review => review.Status, ReviewStatus.Queued), cancellationToken);
         db.WebhookDeliveries.Add(new WebhookDelivery(deliveryId));
-        return db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
     }
 }

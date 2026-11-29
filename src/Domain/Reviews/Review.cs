@@ -10,5 +10,14 @@ public class Review(Guid id, long pullRequestId, string headSha)
 
     public ReviewStatus Status { get; private set; } = ReviewStatus.Pending;
 
-    public void MarkQueued() => Status = ReviewStatus.Queued;
+    public bool IsCompleted => Status == ReviewStatus.Completed;
+
+    public void Start() => MoveTo(ReviewStatus.Running);
+
+    public void Complete() => MoveTo(ReviewStatus.Completed);
+
+    public void Fail() => MoveTo(ReviewStatus.Failed);
+
+    private void MoveTo(ReviewStatus status) =>
+        Status = IsCompleted ? throw new InvalidOperationException($"Review {Id} is already completed") : status;
 }

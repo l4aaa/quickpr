@@ -3,5 +3,8 @@ namespace QuickPR.Domain.Reviews;
 public enum ReviewStatus
 {
     Pending,
-    Queued
+    Queued,
+    Running,
+    Completed,
+    Failed
 }
