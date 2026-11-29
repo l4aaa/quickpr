@@ -71,12 +71,11 @@ Deliveries are not queued while the forwarder is stopped. The smee channel page 
 
 ## Not wired yet
 
-- The worker does not start its consumer until reviews can be generated and posted, so jobs wait in the `review.requested` queue.
 - `dotnet run --project src/Api` needs reachable PostgreSQL, Redis and RabbitMQ (`ConnectionStrings__Postgres`, `__Redis`, `__RabbitMq`) and `GitHub__WebhookSecret`, `GitHub__ClientId` and `GitHub__ClientSecret`. Compose does not publish those ports.
 
 ## Review jobs
 
-The consumer takes one job at a time from `review.requested` and acknowledges it after the result is saved. A failed job waits in `review.retry` and returns to `review.requested`. After the last attempt, or if the message is malformed, it goes to `review.dead`. To replay a dead job, move it back to `review.requested` in the RabbitMQ UI.
+The consumer takes one job at a time from `review.requested` and acknowledges it after the result is saved. A failed job waits a minute in `review.retry` and returns to `review.requested`, for at most three attempts. After the last attempt, or if the message is malformed, it goes to `review.dead`. To replay a dead job, move it back to `review.requested` in the RabbitMQ UI.
 
 ## Fetching pull requests
 
@@ -92,6 +91,17 @@ Each file's patch is rendered with new-file line numbers and split into chunks o
 - At most 25 chunks are reviewed per pull request.
 
 With `qwen3.5:4b` on an Arc 130V and `review-v1.md`, no chunk failed and no finding was rejected. A 14-line sample (three runs, 5 to 29 seconds) found one of three planted bugs, on the correct line, each time. Merged pull requests of 125 and 317 changed lines took 39 and 23 seconds (one run each); none of their 9 findings was judged a real bug, and several false ones were rated high.
+
+## Posting reviews
+
+Each review is posted as one GitHub pull request review with the `COMMENT` event, so the app needs no permission beyond Pull requests read and write. The summary says how many findings there are, how much of the diff could not be reviewed and how many findings were dropped or left out. Each finding becomes an inline comment on its line in the new file (`line` and `side: RIGHT`; Octokit only supports diff positions, so this request goes through Octokit's connection directly).
+
+- The summary carries a hidden marker, `<!-- quickpr-review:<review id> -->`. Before analyzing, the worker looks for it among the pull request's reviews and does not post again if it is there, so a crash after posting cannot duplicate a review.
+- A finding is left out if a completed review of the same pull request already has a finding on the same file and line text (FR-8).
+- The head commit is checked again right before posting; a newer commit or a closed pull request skips the review.
+- If GitHub rejects the inline comments (422), the same review is posted without them and lists the findings in its body.
+- Model text is untrusted. Messages are Markdown-escaped and mentions and `#` references are broken with a word joiner, so a comment cannot notify anyone, link, embed images or change formatting. A suggestion becomes a one-click `suggestion` block only if it is a single line of code that reuses most of the original line's words and does not end with a period; it keeps the line's indentation. Otherwise it is shown as plain text.
+- A review skipped because the pull request was closed, or one that failed, is queued again when a new event arrives for the same commit.
 
 ## Sign-in
 
