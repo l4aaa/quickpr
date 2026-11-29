@@ -22,7 +22,7 @@ cp .env.example .env
 pwsh ./start.ps1
 ```
 
-`start.ps1` detects the GPU and runs `docker compose up --build` with the matching setup. Arguments replace `up --build`, for example `pwsh ./start.ps1 down`. Plain `docker compose up --build` always runs Ollama on CPU.
+`start.ps1` detects the GPU, pulls the images published from `main` (`ghcr.io/l4aaa/quickpr-{api,worker,web}:latest`) and runs `docker compose up` with the matching setup. Arguments replace `up`, for example `pwsh ./start.ps1 up -d` or `pwsh ./start.ps1 down`. To run your own changes, build the images from your checkout with `pwsh ./start.ps1 up --build`; the next start without `--build` pulls the published images again. Plain `docker compose up` always runs Ollama on CPU.
 
 The dashboard is served on http://localhost:8080 and the RabbitMQ management UI on http://localhost:15672.
 

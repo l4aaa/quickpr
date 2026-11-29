@@ -35,6 +35,7 @@ cd web && npm ci && npm run lint && npm run build
 docker compose --env-file .env.example config -q
 docker compose --env-file .env.example build api worker web
 pwsh ./start.ps1
+pwsh ./start.ps1 up --build
 ```
 
 The API applies EF Core migrations at startup. Add one with `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/Infrastructure --output-dir Persistence/Migrations`.
@@ -62,7 +63,7 @@ With compose, the dashboard is on http://localhost:8080 and the RabbitMQ UI on h
 ## Repo and CI
 
 - `main` is protected: the `backend`, `web` and `docker` checks must pass. Merged branches are deleted automatically on GitHub.
-- Merging to `main` triggers `publish.yml`, which pushes images to `ghcr.io/l4aaa/quickpr-{api,worker,web}`.
+- Merging to `main` triggers `publish.yml`, which pushes images to `ghcr.io/l4aaa/quickpr-{api,worker,web}`. Compose uses their `latest` tags; `start.ps1` pulls them unless `--build` is given.
 - Dependabot opens one grouped PR per ecosystem each week.
 
 ## Secrets

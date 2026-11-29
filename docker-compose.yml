@@ -18,6 +18,7 @@ x-app-deps: &app-deps
 
 services:
   api:
+    image: ghcr.io/l4aaa/quickpr-api:latest
     build:
       context: .
       dockerfile: src/Api/Dockerfile
@@ -30,6 +31,7 @@ services:
     depends_on: *app-deps
 
   worker:
+    image: ghcr.io/l4aaa/quickpr-worker:latest
     build:
       context: .
       dockerfile: src/Worker/Dockerfile
@@ -39,6 +41,7 @@ services:
     depends_on: *app-deps
 
   web:
+    image: ghcr.io/l4aaa/quickpr-web:latest
     build: web
     ports:
       - "8080:80"

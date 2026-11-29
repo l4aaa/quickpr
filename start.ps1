@@ -33,6 +33,12 @@ else {
     Write-Warning 'Intel Arc found but Ollama is not running on Windows (see docs/development.md). Using CPU in Docker.'
 }
 
-$command = if ($args) { $args } else { 'up', '--build' }
+[string[]]$command = if ($args) { $args } else { 'up' }
+
+if ($command[0] -eq 'up' -and $command -notcontains '--build') {
+    docker compose @files pull api worker web
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+
 docker compose @files @command
 exit $LASTEXITCODE
