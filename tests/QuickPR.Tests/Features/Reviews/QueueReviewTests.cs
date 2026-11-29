@@ -62,6 +62,28 @@ public class QueueReviewTests(ApiFixture api) : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData(ReviewStatus.Skipped, SkipReason.Closed, ReviewStatus.Queued)]
+    [InlineData(ReviewStatus.Failed, null, ReviewStatus.Queued)]
+    [InlineData(ReviewStatus.Skipped, SkipReason.Outdated, ReviewStatus.Skipped)]
+    [InlineData(ReviewStatus.Skipped, SkipReason.TooManyLines, ReviewStatus.Skipped)]
+    [InlineData(ReviewStatus.Completed, null, ReviewStatus.Completed)]
+    public async Task A_closed_or_failed_review_is_queued_again_for_the_same_commit(
+        ReviewStatus finished, SkipReason? reason, ReviewStatus expected)
+    {
+        await Deliver(api, NewDelivery(), Payload("opened"));
+        await DrainQueue();
+        await SetStatus(finished, reason);
+
+        var response = await Deliver(api, NewDelivery(), Payload("reopened"));
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        var review = Assert.Single(await Reviews());
+        Assert.Equal(expected, review.Status);
+        Assert.Equal(expected == ReviewStatus.Queued ? 1 : 0, (await DrainQueue()).Count);
+        Assert.Equal(expected == ReviewStatus.Queued ? null : reason, review.SkipReason);
+    }
+
+    [Theory]
     [InlineData("closed", "closed", false, "User")]
     [InlineData("labeled", "open", false, "User")]
     [InlineData("opened", "closed", false, "User")]
@@ -173,6 +195,16 @@ public class QueueReviewTests(ApiFixture api) : IAsyncLifetime
         var db = scope.ServiceProvider.GetRequiredService<QuickPrDbContext>();
 
         return await db.Reviews.Where(review => review.PullRequestId == _id).ToListAsync();
+    }
+
+    private async Task SetStatus(ReviewStatus status, SkipReason? reason)
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<QuickPrDbContext>().Reviews
+            .Where(review => review.PullRequestId == _id)
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(review => review.Status, status)
+                .SetProperty(review => review.SkipReason, reason));
     }
 
     private async Task<List<Guid>> DrainQueue()
