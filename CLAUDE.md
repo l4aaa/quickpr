@@ -4,7 +4,7 @@ A GitHub App plus web dashboard. Each opened or updated pull request is reviewed
 
 ## Status
 
-M0 in progress. The API has `/health`, OpenAPI and a webhook endpoint that verifies and logs deliveries, the worker is an empty host, the web app is the Vite template. Milestones are in `docs/spec.md`; next is M0 (GitHub App registered, webhook verified, sign-in, repo list).
+M0 in progress. The API has `/health`, OpenAPI and a webhook endpoint that saves a review and queues a job on `review.requested` for pull request events. The worker is an empty host, so jobs wait in the queue, the web app is the Vite template. Milestones are in `docs/spec.md`; next is M0 (GitHub App registered, webhook verified, sign-in, repo list).
 
 ## Stack
 
@@ -14,10 +14,13 @@ ASP.NET Core 11 API, .NET 11 worker, React 19 + TypeScript on Vite (npm), Postgr
 
 | Path | Contents |
 |---|---|
+| `src/Domain` | Entities and their rules |
+| `src/Application` | Command and query handlers, interfaces to external services |
+| `src/Infrastructure` | PostgreSQL, Redis and RabbitMQ implementations |
 | `src/Api` | Webhook intake, REST API, SignalR hub |
 | `src/Worker` | Review job consumer |
 | `web` | React dashboard (Dockerfile and nginx.conf included) |
-| `tests/QuickPR.Tests` | xUnit tests, `WebApplicationFactory` smoke test |
+| `tests/QuickPR.Tests` | xUnit tests against PostgreSQL, Redis and RabbitMQ containers (Docker required) |
 | `docs` | `spec.md` and `development.md` |
 | `.github` | CI, publish workflow, Dependabot, PR template |
 
@@ -34,10 +37,15 @@ docker compose --env-file .env.example build api worker web
 pwsh ./start.ps1
 ```
 
-The API runs on http://localhost:5030 with `dotnet run --project src/Api`. With compose, the dashboard is on http://localhost:8080 and the RabbitMQ UI on http://localhost:15672.
+The API applies EF Core migrations at startup. Add one with `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/Infrastructure --output-dir Persistence/Migrations`.
+
+With compose, the dashboard is on http://localhost:8080 and the RabbitMQ UI on http://localhost:15672.
 
 ## Architecture rules
 
+- Clean Architecture: dependencies point inward. `Domain` depends on nothing, `Application` only on `Domain`, `Infrastructure` implements `Application` interfaces, and `Api` and `Worker` wire them together.
+- Vertical slices: inside each layer, group by feature and use case with matching folder names (`Reviews/QueueReview`). No shared `Commands`, `Handlers` or `Services` folders. One slice does not call another's handler.
+- CQRS: commands write and queries read, one handler each, without a mediator library. Endpoints and consumers only translate and call a handler.
 - The API only verifies, dedupes, queues and returns 202. Workers do everything slow. GitHub never waits on the LLM.
 - Workers do not host SignalR. They publish progress to RabbitMQ and the API relays it.
 - Consumers ack manually after saving, are idempotent, and drop stale jobs by checking the PR head SHA before posting.

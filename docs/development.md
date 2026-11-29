@@ -53,7 +53,7 @@ GitHub can only reach a public URL, so smee.io forwards deliveries to localhost.
 
 1. Open https://smee.io and start a new channel. The URL is permanent. Put it in `.env` as `SMEE_URL`. Anyone with the URL can read its payloads, so use a test repository and do not commit it.
 2. Use the same URL as the GitHub App's webhook URL.
-3. While testing, run the forwarder. With the compose stack, target port 8080. When the API runs with `dotnet run`, use port 5030 and set the `GitHub__WebhookSecret` environment variable.
+3. While testing, run the forwarder. With the compose stack, target port 8080:
 
 ```sh
 npx smee-client --url <your channel URL> --target http://localhost:8080/webhooks/github
@@ -64,10 +64,10 @@ Deliveries are not queued while the forwarder is stopped. The smee channel page 
 ## Not wired yet
 
 - The compose stack does not mount the private key into the `api` and `worker` containers.
-- Webhooks are verified and logged but not saved or queued.
-- The worker has no features.
+- The worker has no features, so jobs wait in the `review.requested` queue.
+- `dotnet run --project src/Api` needs reachable PostgreSQL, Redis and RabbitMQ (`ConnectionStrings__Postgres`, `__Redis`, `__RabbitMq`) and `GitHub__WebhookSecret`. Compose does not publish those ports.
 
 ## CI and images
 
-- `ci.yml` runs on every PR and push to `main`: backend build and test, web lint and build, compose validation and image builds. The `backend`, `web` and `docker` checks must pass before merging.
+- `ci.yml` runs on every PR and push to `main`: backend build and test (with containers), web lint and build, compose validation and image builds. The `backend`, `web` and `docker` checks must pass before merging.
 - `publish.yml` runs on pushes to `main` and `v*` tags and pushes `ghcr.io/l4aaa/quickpr-{api,worker,web}`, tagged by commit SHA, semver and `latest`.
