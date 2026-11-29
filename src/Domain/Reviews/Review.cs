@@ -10,7 +10,9 @@ public class Review(Guid id, long pullRequestId, string headSha)
 
     public ReviewStatus Status { get; private set; } = ReviewStatus.Pending;
 
-    public bool IsCompleted => Status == ReviewStatus.Completed;
+    public SkipReason? SkipReason { get; private set; }
+
+    public bool IsFinished => Status is ReviewStatus.Completed or ReviewStatus.Skipped;
 
     public void Start() => MoveTo(ReviewStatus.Running);
 
@@ -18,6 +20,12 @@ public class Review(Guid id, long pullRequestId, string headSha)
 
     public void Fail() => MoveTo(ReviewStatus.Failed);
 
+    public void Skip(SkipReason reason)
+    {
+        MoveTo(ReviewStatus.Skipped);
+        SkipReason = reason;
+    }
+
     private void MoveTo(ReviewStatus status) =>
-        Status = IsCompleted ? throw new InvalidOperationException($"Review {Id} is already completed") : status;
+        Status = IsFinished ? throw new InvalidOperationException($"Review {Id} is already finished") : status;
 }

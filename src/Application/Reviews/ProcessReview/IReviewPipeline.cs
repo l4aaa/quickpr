@@ -4,5 +4,5 @@ namespace QuickPR.Application.Reviews.ProcessReview;
 
 public interface IReviewPipeline
 {
-    Task Run(Review review, CancellationToken cancellationToken);
+    Task<SkipReason?> Run(Review review, CancellationToken cancellationToken);
 }

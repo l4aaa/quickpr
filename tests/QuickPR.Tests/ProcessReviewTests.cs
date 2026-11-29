@@ -83,6 +83,28 @@ public class ProcessReviewTests(ApiFixture api) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_skipped_review_keeps_its_reason_and_is_not_run_again()
+    {
+        var skipped = await GivenReview(ReviewStatus.Queued);
+        var next = await GivenReview(ReviewStatus.Queued);
+        _pipeline.Outcome = SkipReason.TooManyLines;
+
+        await using (var worker = await StartWorker())
+        {
+            await Send(skipped);
+            await Send(skipped);
+            await Send(next);
+            await Eventually(async () => await Status(next) == ReviewStatus.Skipped);
+        }
+
+        await using var scope = api.Services.CreateAsyncScope();
+        var review = await scope.ServiceProvider.GetRequiredService<QuickPrDbContext>().Reviews.FindAsync(skipped);
+        Assert.Equal((ReviewStatus.Skipped, SkipReason.TooManyLines), (review!.Status, review.SkipReason!.Value));
+        Assert.Equal(2, _pipeline.Runs);
+        await AssertQueuesEmpty();
+    }
+
+    [Fact]
     public async Task A_failed_attempt_is_retried()
     {
         var reviewId = await GivenReview(ReviewStatus.Queued);
@@ -264,11 +286,14 @@ public class ProcessReviewTests(ApiFixture api) : IAsyncLifetime
 
         public Func<int, CancellationToken, Task>? OnRunCancellable { get; set; }
 
-        public Task Run(Review review, CancellationToken cancellationToken)
+        public SkipReason? Outcome { get; set; }
+
+        public async Task<SkipReason?> Run(Review review, CancellationToken cancellationToken)
         {
             var run = Interlocked.Increment(ref _runs);
 
-            return OnRunCancellable?.Invoke(run, cancellationToken) ?? OnRun(run);
+            await (OnRunCancellable?.Invoke(run, cancellationToken) ?? OnRun(run));
+            return Outcome;
         }
     }
 }

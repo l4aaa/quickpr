@@ -16,7 +16,7 @@ partial class QuickPrDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129163453_CreateReviewTables";
+    public override string LastMigrationId => "20261129184732_AddReviewSkipReason";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -77,6 +77,9 @@ partial class QuickPrDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<long>("PullRequestId")
                     .HasColumnType("bigint");
+
+                b.Property<string>("SkipReason")
+                    .HasColumnType("text");
 
                 b.Property<string>("Status")
                     .IsRequired()

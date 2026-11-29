@@ -3,7 +3,9 @@ using Microsoft.Extensions.DependencyInjection;
 using QuickPR.Application.Repositories.ListRepositories;
 using QuickPR.Application.Reviews.FailReview;
 using QuickPR.Application.Reviews.ProcessReview;
+using QuickPR.Application.Reviews.ProcessReview.Fetching;
 using QuickPR.Application.Reviews.QueueReview;
+using QuickPR.Infrastructure.GitHub;
 using QuickPR.Infrastructure.Messaging;
 using QuickPR.Infrastructure.Persistence;
 using QuickPR.Infrastructure.Repositories.ListRepositories;
@@ -31,6 +33,16 @@ public static class DependencyInjection
             .AddScoped<IFailReviewStore, FailReviewStore>()
             .AddSingleton<IReviewLock, RedisReviewLock>()
             .AddSingleton<IReviewQueue, RabbitMqReviewQueue>();
+
+    public static IServiceCollection AddGitHubApp(this IServiceCollection services, GitHubAppOptions options) =>
+        services
+            .AddSingleton(options)
+            .AddSingleton(TimeProvider.System)
+            .AddSingleton<GitHubAppToken>()
+            .AddSingleton<GitHubInstallations>()
+            .AddSingleton<IPullRequestSource, GitHubPullRequestSource>()
+            .AddScoped<IReviewTargets, ReviewTargets>()
+            .AddScoped<PullRequestFetcher>();
 
     public static async Task MigrateDatabase(this IServiceProvider services)
     {
