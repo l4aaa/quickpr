@@ -3,10 +3,12 @@ using QuickPR.Domain.Reviews;
 
 namespace QuickPR.Application.Features.Reviews.ProcessReview.Analyzing;
 
-public class ReviewAnalyzer(ILlmProvider llm, IFindingStore store)
+public class ReviewAnalyzer(ILlmProvider llm, IFindingStore store, TimeProvider time)
 {
     public const int MaxChunks = 25;
     private const int AttemptsPerChunk = 2;
+
+    private static readonly TimeSpan MaxAnalysisTime = TimeSpan.FromMinutes(20);
 
     private static readonly string Instructions = LoadPrompt("review-v1.md");
 
@@ -18,9 +20,15 @@ public class ReviewAnalyzer(ILlmProvider llm, IFindingStore store)
         var reviewed = 0;
         var failed = 0;
         var rejected = 0;
+        var started = time.GetUtcNow();
 
         foreach (var chunk in chunks.Take(MaxChunks))
         {
+            if (time.GetUtcNow() - started >= MaxAnalysisTime)
+            {
+                break;
+            }
+
             if (await ReviewChunk(chunk, cancellationToken) is not { } modelFindings)
             {
                 failed++;
@@ -49,7 +57,7 @@ public class ReviewAnalyzer(ILlmProvider llm, IFindingStore store)
         var findings = FindingFilter.Rank(anchored);
         await store.Replace(review.Id, findings, cancellationToken);
 
-        return new AnalysisResult(findings, reviewed, failed, Math.Max(0, chunks.Length - MaxChunks), rejected);
+        return new AnalysisResult(findings, reviewed, failed, chunks.Length - reviewed - failed, rejected);
     }
 
     private async Task<IReadOnlyList<ModelFinding>?> ReviewChunk(DiffChunk chunk, CancellationToken cancellationToken)
@@ -58,13 +66,27 @@ public class ReviewAnalyzer(ILlmProvider llm, IFindingStore store)
 
         for (var attempt = 1; attempt <= AttemptsPerChunk; attempt++)
         {
-            if (ModelResponse.Parse(await llm.CompleteJson(request, cancellationToken)) is { } findings)
+            if (await Complete(request, cancellationToken) is { } response
+                && ModelResponse.Parse(response) is { } findings)
             {
                 return [.. findings.Take(ModelResponse.MaxFindingsPerChunk)];
             }
         }
 
         return null;
+    }
+
+    private async Task<string?> Complete(LlmRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await llm.CompleteJson(request, cancellationToken);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException
+                                          && !cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
     }
 
     private static string LoadPrompt(string name)

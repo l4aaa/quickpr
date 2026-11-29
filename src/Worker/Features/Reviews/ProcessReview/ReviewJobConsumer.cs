@@ -25,6 +25,12 @@ public class ReviewJobConsumer(
     {
         var connection = await rabbitMq.Get(stoppingToken);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: stoppingToken);
+        var closed = new TaskCompletionSource<ShutdownEventArgs>(TaskCreationOptions.RunContinuationsAsynchronously);
+        channel.ChannelShutdownAsync += (_, reason) =>
+        {
+            closed.TrySetResult(reason);
+            return Task.CompletedTask;
+        };
         await channel.Declare(ReviewQueues.Requested, stoppingToken);
         await channel.BasicQosAsync(prefetchSize: 0, prefetchCount: 1, global: false, stoppingToken);
 
@@ -32,7 +38,8 @@ public class ReviewJobConsumer(
         consumer.ReceivedAsync += (_, delivery) => Receive(channel, delivery, stoppingToken);
         await channel.BasicConsumeAsync(ReviewQueues.Requested.Name, autoAck: false, consumer, stoppingToken);
 
-        await Task.Delay(Timeout.Infinite, stoppingToken);
+        var reason = await closed.Task.WaitAsync(stoppingToken);
+        throw new InvalidOperationException($"RabbitMQ closed the review channel ({reason.ReplyCode} {reason.ReplyText})");
     }
 
     private async Task Receive(IChannel channel, BasicDeliverEventArgs delivery, CancellationToken stoppingToken)

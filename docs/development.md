@@ -75,7 +75,7 @@ Deliveries are not queued while the forwarder is stopped. The smee channel page 
 
 ## Review jobs
 
-The consumer takes one job at a time from `review.requested` and acknowledges it after the result is saved. A failed job waits a minute in `review.retry` and returns to `review.requested`, for at most three attempts. After the last attempt, or if the message is malformed, it goes to `review.dead`. To replay a dead job, move it back to `review.requested` in the RabbitMQ UI.
+The consumer takes one job at a time from `review.requested` and acknowledges it after the result is saved. A failed job waits a minute in `review.retry` and returns to `review.requested`, for at most three attempts. After the last attempt, or if the message is malformed, it goes to `review.dead`. To replay a dead job, move it back to `review.requested` in the RabbitMQ UI. If RabbitMQ closes the worker's channel or connection, the worker stops with an error and Compose restarts it (`restart: unless-stopped`); its unacknowledged job is redelivered.
 
 ## Fetching pull requests
 
@@ -87,8 +87,8 @@ Each file's patch is rendered with new-file line numbers and split into chunks o
 
 - A finding is kept only if its line was added and its quote matches that line. This checks the location, not whether the finding is true.
 - Repeated findings on the same line text in a file are merged, then findings are ranked by severity and capped at 10.
-- A chunk with an unusable response is tried twice, then skipped. If no chunk works, the attempt fails and the job is retried.
-- At most 25 chunks are reviewed per pull request.
+- A chunk with an unusable response, an Ollama error or a timeout (3 minutes) is tried twice, then skipped. If no chunk works, the attempt fails and the job is retried.
+- At most 25 chunks are reviewed per pull request, and no new chunk is started after 20 minutes, so a job stays well under RabbitMQ's 30-minute consumer timeout. Chunks left out by either limit are counted in the review summary.
 
 With `qwen3.5:4b` on an Arc 130V and `review-v1.md`, no chunk failed and no finding was rejected. A 14-line sample (three runs, 5 to 29 seconds) found one of three planted bugs, on the correct line, each time. Merged pull requests of 125 and 317 changed lines took 39 and 23 seconds (one run each); none of their 9 findings was judged a real bug, and several false ones were rated high.
 
