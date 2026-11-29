@@ -69,7 +69,7 @@ Deliveries are not queued while the forwarder is stopped. The smee channel page 
 
 ## Sign-in
 
-Open http://localhost:8080/api/auth/login. `/api/auth/me` then returns your GitHub ID and login. The API does not start without `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
+Open http://localhost:8080 and sign in. The dashboard lists the repositories where the app is installed and you are an admin. The API does not start without `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
 
 The session lasts as long as GitHub's user token (8 hours by default). The keys that encrypt the cookie are kept in the `api-keys` volume. The cookie is `Secure`, which Chrome, Edge and Firefox accept on `http://localhost`; Safari may not.
 
