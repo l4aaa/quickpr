@@ -31,9 +31,16 @@ internal class QueueReviewStore(QuickPrDbContext db) : IQueueReviewStore
             ON CONFLICT ("PullRequestId", "HeadSha") DO NOTHING
             """, cancellationToken);
 
-        return await db.Reviews.AsNoTracking().SingleAsync(
-            review => review.PullRequestId == pullRequest.Id && review.HeadSha == command.HeadSha,
-            cancellationToken);
+        var sameCommit = db.Reviews.Where(
+            review => review.PullRequestId == pullRequest.Id && review.HeadSha == command.HeadSha);
+        await sameCommit
+            .Where(review => review.Status == ReviewStatus.Failed
+                             || (review.Status == ReviewStatus.Skipped && review.SkipReason == SkipReason.Closed))
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(review => review.Status, ReviewStatus.Pending)
+                .SetProperty(review => review.SkipReason, (SkipReason?)null), cancellationToken);
+
+        return await sameCommit.AsNoTracking().SingleAsync(cancellationToken);
     }
 
     public async Task CompleteDelivery(string deliveryId, Guid reviewId, CancellationToken cancellationToken)

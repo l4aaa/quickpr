@@ -1,0 +1,226 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using QuickPR.Application.Features.Reviews.ProcessReview;
+using QuickPR.Application.Features.Reviews.ProcessReview.Analyzing;
+using QuickPR.Domain.PullRequests;
+using QuickPR.Domain.Repositories;
+using QuickPR.Domain.Reviews;
+using QuickPR.Infrastructure;
+using QuickPR.Infrastructure.Features.Reviews.ProcessReview;
+using QuickPR.Infrastructure.GitHub;
+using QuickPR.Infrastructure.Persistence;
+using StackExchange.Redis;
+
+namespace QuickPR.Tests;
+
+[Collection(ApiCollection.Name)]
+public class PublishReviewTests(ApiFixture api) : IAsyncLifetime
+{
+    private const string Head = "head-sha";
+    private const string Patch = "@@ -0,0 +1,2 @@\n+def average(items):\n+    return total / len(items)";
+
+    private readonly long _id = Random.Shared.NextInt64(1, long.MaxValue);
+    private readonly FakeGitHub _gitHub = new();
+    private readonly FakeModel _model = new();
+    private IHost _host = null!;
+    private Review _review = null!;
+
+    public async Task InitializeAsync()
+    {
+        var builder = Host.CreateApplicationBuilder();
+        builder.Services
+            .AddSharedInfrastructure(api.ConnectionString)
+            .AddGitHubApp(new GitHubAppOptions("1", "unused.pem"))
+            .AddReviewAnalysis(new OllamaOptions("http://ollama.test", "test-model"))
+            .AddPullRequestFetching()
+            .AddReviewPublishing();
+        builder.Services.AddKeyedSingleton<HttpMessageHandler>("GitHub", _gitHub);
+        builder.Services.AddSingleton<ILlmProvider>(_model);
+        _host = builder.Build();
+
+        await _host.Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase()
+            .StringSetAsync($"github-installation-token:{_id}", FakeGitHub.Token, TimeSpan.FromHours(1));
+
+        _review = new Review(Guid.CreateVersion7(), _id, Head);
+        await using var scope = api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<QuickPrDbContext>();
+        db.Add(new Repository(_id, "owner/repo", _id));
+        db.Add(new PullRequest(_id, _id, 7, "Title"));
+        db.Add(_review);
+        await db.SaveChangesAsync();
+    }
+
+    public Task DisposeAsync()
+    {
+        _host.Dispose();
+        return Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task Posts_one_review_with_a_summary_and_inline_comments()
+    {
+        Assert.Null(await Run());
+
+        var posted = Assert.Single(_gitHub.Posted);
+        Assert.Equal((Head, "COMMENT"), (posted.GetProperty("commit_id").GetString(), posted.GetProperty("event").GetString()));
+        Assert.StartsWith($"<!-- quickpr-review:{_review.Id} -->", posted.GetProperty("body").GetString());
+        var comment = Assert.Single(posted.GetProperty("comments").EnumerateArray());
+        Assert.Equal(("a.py", 2, "RIGHT"),
+            (comment.GetProperty("path").GetString(), comment.GetProperty("line").GetInt32(), comment.GetProperty("side").GetString()));
+        Assert.Equal(
+            "**Bug, high severity**\n\nDivides by zero\n\n```suggestion\n    return total / max(len(items), 1)\n```",
+            comment.GetProperty("body").GetString());
+    }
+
+    [Fact]
+    public async Task Does_not_review_again_once_the_marker_is_posted()
+    {
+        _gitHub.ExistingReviews.Add($"Earlier\n<!-- quickpr-review:{_review.Id} -->");
+
+        Assert.Null(await Run());
+
+        Assert.Empty(_gitHub.Posted);
+        Assert.Equal(0, _model.Calls);
+    }
+
+    [Theory]
+    [InlineData(ReviewStatus.Completed, 0)]
+    [InlineData(ReviewStatus.Failed, 1)]
+    public async Task Leaves_out_a_finding_already_posted_on_an_unchanged_line(ReviewStatus earlier, int expectedComments)
+    {
+        await GivenEarlierReview(earlier, new Finding(Guid.CreateVersion7(), Guid.Empty, "a.py", 9,
+            "return total / len(items)", FindingCategory.Bug, Severity.Low, "Other words", null));
+
+        await Run();
+
+        var posted = Assert.Single(_gitHub.Posted);
+        Assert.Equal(expectedComments, posted.GetProperty("comments").GetArrayLength());
+        Assert.Equal(expectedComments == 0,
+            posted.GetProperty("body").GetString()!.Contains("1 findings were left out"));
+    }
+
+    [Fact]
+    public async Task Skips_when_a_new_commit_arrives_before_posting()
+    {
+        _gitHub.States.Enqueue(("open", Head));
+        _gitHub.States.Enqueue(("open", Head));
+        _gitHub.States.Enqueue(("open", "newer-sha"));
+
+        Assert.Equal(SkipReason.Outdated, await Run());
+
+        Assert.Equal(1, _model.Calls);
+        Assert.Empty(_gitHub.Posted);
+    }
+
+    [Fact]
+    public async Task Posts_one_review_without_inline_comments_when_GitHub_rejects_them()
+    {
+        _gitHub.RejectComments = true;
+
+        Assert.Null(await Run());
+
+        Assert.Equal(2, _gitHub.Attempts);
+        var posted = Assert.Single(_gitHub.Posted);
+        Assert.Equal(0, posted.GetProperty("comments").GetArrayLength());
+        Assert.Contains("- a\\.py, line 2: **Bug, high severity** Divides by zero",
+            posted.GetProperty("body").GetString());
+    }
+
+    private async Task<SkipReason?> Run()
+    {
+        await using var scope = _host.Services.CreateAsyncScope();
+
+        return await scope.ServiceProvider.GetRequiredService<IReviewPipeline>().Run(_review, CancellationToken.None);
+    }
+
+    private async Task GivenEarlierReview(ReviewStatus status, Finding finding)
+    {
+        var earlier = new Review(Guid.CreateVersion7(), _id, "earlier-sha");
+        await using var scope = api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<QuickPrDbContext>();
+        db.Add(earlier);
+        db.Entry(earlier).Property(review => review.Status).CurrentValue = status;
+        db.Add(finding);
+        db.Entry(finding).Property(f => f.ReviewId).CurrentValue = earlier.Id;
+        await db.SaveChangesAsync();
+    }
+
+    private sealed class FakeModel : ILlmProvider
+    {
+        private int _calls;
+
+        public int Calls => _calls;
+
+        public Task<string> CompleteJson(LlmRequest request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _calls);
+            return Task.FromResult("""
+                {"findings":[{"line":2,"quote":"return total / len(items)","category":"bug","severity":"high",
+                "message":"Divides by zero","suggestion":"return total / max(len(items), 1)"}]}
+                """);
+        }
+    }
+
+    private sealed class FakeGitHub : HttpMessageHandler
+    {
+        public const string Token = "installation-token";
+        private const string PullRequest = "https://api.github.com/repos/owner/repo/pulls/7";
+
+        public Queue<(string State, string Sha)> States { get; } = new();
+
+        public List<string> ExistingReviews { get; } = [];
+
+        public List<JsonElement> Posted { get; } = [];
+
+        public bool RejectComments { get; set; }
+
+        public int Attempts { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.Headers.Authorization?.Parameter != Token)
+            {
+                return Respond(HttpStatusCode.Unauthorized, new { message = "Bad credentials" });
+            }
+
+            var path = request.RequestUri!.GetLeftPart(UriPartial.Path);
+            if (request.Method == HttpMethod.Get && path == PullRequest)
+            {
+                var (state, sha) = States.TryDequeue(out var next) ? next : ("open", Head);
+                return Respond(HttpStatusCode.OK, new { number = 7, state, head = new { sha } });
+            }
+
+            if (request.Method == HttpMethod.Get && path == $"{PullRequest}/files")
+            {
+                return Respond(HttpStatusCode.OK, new[] { new { filename = "a.py", status = "added", changes = 2, patch = Patch } });
+            }
+
+            if (request.Method == HttpMethod.Get && path == $"{PullRequest}/reviews")
+            {
+                return Respond(HttpStatusCode.OK, ExistingReviews.Select((body, index) => new { id = index + 1, body }));
+            }
+
+            if (request.Method == HttpMethod.Post && path == $"{PullRequest}/reviews")
+            {
+                Attempts++;
+                var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)).RootElement.Clone();
+                if (RejectComments && body.GetProperty("comments").GetArrayLength() > 0)
+                {
+                    return Respond(HttpStatusCode.UnprocessableEntity, new { message = "Unprocessable Entity" });
+                }
+
+                Posted.Add(body);
+                return Respond(HttpStatusCode.OK, new { id = 99 });
+            }
+
+            return Respond(HttpStatusCode.NotFound, new { message = "Not Found" });
+        }
+
+        private static HttpResponseMessage Respond(HttpStatusCode status, object body) =>
+            new(status) { Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json") };
+    }
+}

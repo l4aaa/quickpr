@@ -1,0 +1,76 @@
+using QuickPR.Application.Features.Reviews.ProcessReview.Analyzing;
+using QuickPR.Domain.Reviews;
+
+namespace QuickPR.Application.Features.Reviews.ProcessReview.Publishing;
+
+public static class ReviewComposer
+{
+    public static string Marker(Guid reviewId) => $"<!-- quickpr-review:{reviewId} -->";
+
+    public static ReviewDraft Compose(
+        Guid reviewId,
+        AnalysisResult analysis,
+        IReadOnlyList<Finding> findings,
+        int repeats,
+        IReadOnlyDictionary<(string Path, int Line), string> addedLines)
+    {
+        var summary = Summary(reviewId, analysis, findings.Count, repeats);
+        ReviewComment[] comments =
+        [
+            .. findings.Select(finding => new ReviewComment(
+                finding.Path, finding.Line, Comment(finding, addedLines.GetValueOrDefault((finding.Path, finding.Line)))))
+        ];
+        var withoutComments = findings.Count == 0
+            ? summary
+            : $"{summary}\n\nGitHub did not accept the inline comments, so the findings are listed here:\n\n"
+              + string.Join('\n', findings.Select(finding =>
+                  $"- {UntrustedText.Escape(finding.Path)}, line {finding.Line}: {Heading(finding)} {UntrustedText.Escape(finding.Message)}"));
+
+        return new ReviewDraft(summary, comments, withoutComments);
+    }
+
+    private static string Summary(Guid reviewId, AnalysisResult analysis, int count, int repeats)
+    {
+        var parts = analysis.ReviewedChunks + analysis.FailedChunks + analysis.OmittedChunks;
+        string?[] notes =
+        [
+            analysis.FailedChunks > 0 ? $"{analysis.FailedChunks} of {parts} parts of the diff could not be reviewed." : null,
+            analysis.OmittedChunks > 0 ? $"{analysis.OmittedChunks} of {parts} parts of the diff were not reviewed because the pull request is large." : null,
+            analysis.RejectedFindings > 0 ? $"{analysis.RejectedFindings} findings were dropped because they did not match a changed line." : null,
+            repeats > 0 ? $"{repeats} findings were left out because they were already posted on unchanged lines." : null
+        ];
+        var found = count switch
+        {
+            0 => "QuickPR found no problems.",
+            1 => "QuickPR found 1 possible problem.",
+            _ => $"QuickPR found {count} possible problems."
+        };
+
+        return string.Join('\n',
+        [
+            Marker(reviewId),
+            $"{found} Comments come from a small local model and can be wrong.",
+            .. notes.OfType<string>().Select(note => $"- {note}")
+        ]);
+    }
+
+    private static string Comment(Finding finding, string? originalLine)
+    {
+        var comment = $"{Heading(finding)}\n\n{UntrustedText.Escape(finding.Message)}";
+        if (finding.Suggestion is null)
+        {
+            return comment;
+        }
+
+        return originalLine is not null && UntrustedText.SuggestedLine(finding.Suggestion, originalLine) is { } line
+            ? $"{comment}\n\n```suggestion\n{line}\n```"
+            : $"{comment}\n\nSuggestion: {UntrustedText.Escape(finding.Suggestion)}";
+    }
+
+    private static string Heading(Finding finding) =>
+        $"**{finding.Category}, {finding.Severity.ToString().ToLowerInvariant()} severity**";
+}
+
+public record ReviewDraft(string Body, IReadOnlyList<ReviewComment> Comments, string BodyWithoutComments);
+
+public record ReviewComment(string Path, int Line, string Body);
