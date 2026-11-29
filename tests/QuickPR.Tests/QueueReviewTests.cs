@@ -7,8 +7,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using QuickPR.Application.Reviews.QueueReview;
 using QuickPR.Domain.Reviews;
+using QuickPR.Infrastructure.Messaging;
 using QuickPR.Infrastructure.Persistence;
-using QuickPR.Infrastructure.Reviews.QueueReview;
 using RabbitMQ.Client;
 
 namespace QuickPR.Tests;
@@ -180,10 +180,10 @@ public class QueueReviewTests(ApiFixture api) : IAsyncLifetime
         await using var connection = await new ConnectionFactory { Uri = new Uri(api.RabbitMqConnectionString) }
             .CreateConnectionAsync();
         await using var channel = await connection.CreateChannelAsync();
-        await channel.QueueDeclareAsync(RabbitMqReviewQueue.Name, durable: true, exclusive: false, autoDelete: false);
+        await channel.Declare(ReviewQueues.Requested, CancellationToken.None);
 
         var reviewIds = new List<Guid>();
-        while (await channel.BasicGetAsync(RabbitMqReviewQueue.Name, autoAck: true) is { } message)
+        while (await channel.BasicGetAsync(ReviewQueues.Requested.Name, autoAck: true) is { } message)
         {
             using var json = JsonDocument.Parse(message.Body);
             reviewIds.Add(json.RootElement.GetProperty("reviewId").GetGuid());

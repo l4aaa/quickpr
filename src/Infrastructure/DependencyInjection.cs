@@ -1,10 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using QuickPR.Application.Repositories.ListRepositories;
+using QuickPR.Application.Reviews.FailReview;
+using QuickPR.Application.Reviews.ProcessReview;
 using QuickPR.Application.Reviews.QueueReview;
 using QuickPR.Infrastructure.Messaging;
 using QuickPR.Infrastructure.Persistence;
 using QuickPR.Infrastructure.Repositories.ListRepositories;
+using QuickPR.Infrastructure.Reviews.FailReview;
+using QuickPR.Infrastructure.Reviews.ProcessReview;
 using QuickPR.Infrastructure.Reviews.QueueReview;
 using StackExchange.Redis;
 
@@ -23,6 +27,8 @@ public static class DependencyInjection
                 (_, _) => new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2) })
             .AddSingleton<IInstalledRepositories, GitHubInstalledRepositories>()
             .AddScoped<IReviewStore, ReviewStore>()
+            .AddScoped<IProcessReviewStore, ProcessReviewStore>()
+            .AddScoped<IFailReviewStore, FailReviewStore>()
             .AddSingleton<IReviewLock, RedisReviewLock>()
             .AddSingleton<IReviewQueue, RabbitMqReviewQueue>();
 
