@@ -1,9 +1,8 @@
-using System.Security.Cryptography;
-using System.Text;
+namespace QuickPR.Api.Webhooks.ReceiveGitHubWebhook;
 
-public static class GitHubWebhook
+public static class Endpoint
 {
-    public static void MapGitHubWebhook(this IEndpointRouteBuilder routes) =>
+    public static void MapReceiveGitHubWebhook(this IEndpointRouteBuilder routes) =>
         routes.MapPost("/webhooks/github", Receive);
 
     private static async Task<IResult> Receive(HttpRequest request, IConfiguration configuration, ILogger<Program> logger)
@@ -18,7 +17,7 @@ public static class GitHubWebhook
         using var body = new MemoryStream();
         await request.Body.CopyToAsync(body, request.HttpContext.RequestAborted);
 
-        if (!HasValidSignature(secret, body.ToArray(), request.Headers["X-Hub-Signature-256"].ToString()))
+        if (!GitHubSignature.IsValid(secret, body.ToArray(), request.Headers["X-Hub-Signature-256"].ToString()))
         {
             logger.LogWarning("Rejected webhook with an invalid signature");
             return Results.Unauthorized();
@@ -27,12 +26,5 @@ public static class GitHubWebhook
         logger.LogInformation("Received webhook {Event}, delivery {Delivery}",
             request.Headers["X-GitHub-Event"].ToString(), request.Headers["X-GitHub-Delivery"].ToString());
         return Results.Accepted();
-    }
-
-    private static bool HasValidSignature(string secret, byte[] body, string signature)
-    {
-        var expected = "sha256=" + Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), body));
-
-        return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(expected), Encoding.UTF8.GetBytes(signature));
     }
 }

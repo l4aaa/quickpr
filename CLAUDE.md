@@ -14,6 +14,9 @@ ASP.NET Core 11 API, .NET 11 worker, React 19 + TypeScript on Vite (npm), Postgr
 
 | Path | Contents |
 |---|---|
+| `src/Domain` | Entities and their rules |
+| `src/Application` | Command and query handlers, interfaces to external services |
+| `src/Infrastructure` | PostgreSQL, Redis and RabbitMQ implementations |
 | `src/Api` | Webhook intake, REST API, SignalR hub |
 | `src/Worker` | Review job consumer |
 | `web` | React dashboard (Dockerfile and nginx.conf included) |
@@ -38,6 +41,9 @@ The API runs on http://localhost:5030 with `dotnet run --project src/Api`. With 
 
 ## Architecture rules
 
+- Clean Architecture: dependencies point inward. `Domain` depends on nothing, `Application` only on `Domain`, `Infrastructure` implements `Application` interfaces, and `Api` and `Worker` wire them together.
+- Vertical slices: inside each layer, group by feature and use case with matching folder names (`Reviews/QueueReview`). No shared `Commands`, `Handlers` or `Services` folders. One slice does not call another's handler.
+- CQRS: commands write and queries read, one handler each, without a mediator library. Endpoints and consumers only translate and call a handler.
 - The API only verifies, dedupes, queues and returns 202. Workers do everything slow. GitHub never waits on the LLM.
 - Workers do not host SignalR. They publish progress to RabbitMQ and the API relays it.
 - Consumers ack manually after saving, are idempotent, and drop stale jobs by checking the PR head SHA before posting.
