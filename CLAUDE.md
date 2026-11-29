@@ -31,7 +31,7 @@ dotnet test
 cd web && npm ci && npm run lint && npm run build
 docker compose --env-file .env.example config -q
 docker compose --env-file .env.example build api worker web
-docker compose up --build
+pwsh ./start.ps1
 ```
 
 The API runs on http://localhost:5030 with `dotnet run --project src/Api`. With compose, the dashboard is on http://localhost:8080 and the RabbitMQ UI on http://localhost:15672.
