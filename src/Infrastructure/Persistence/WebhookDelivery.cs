@@ -1,3 +1,3 @@
 namespace QuickPR.Infrastructure.Persistence;
 
-public record WebhookDelivery(string Id);
+internal record WebhookDelivery(string Id);

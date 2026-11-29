@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Design;
 
 namespace QuickPR.Infrastructure.Persistence;
 
-public class QuickPrDbContextFactory : IDesignTimeDbContextFactory<QuickPrDbContext>
+internal class QuickPrDbContextFactory : IDesignTimeDbContextFactory<QuickPrDbContext>
 {
     public QuickPrDbContext CreateDbContext(string[] args) =>
         new(new DbContextOptionsBuilder<QuickPrDbContext>().UseNpgsql().Options);
