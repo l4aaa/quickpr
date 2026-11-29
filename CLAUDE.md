@@ -4,7 +4,7 @@ A GitHub App plus web dashboard. Each opened or updated pull request is reviewed
 
 ## Status
 
-M0 is complete and M1 is in progress. The API has `/health`, OpenAPI and a webhook endpoint that saves a review and queues a job on `review.requested` for pull request events, plus GitHub sign-in (`/api/auth/login`, `me`, `logout`) and `/api/repositories`, which the web app lists. The worker has a review job consumer that is not registered yet, because there is no `IReviewPipeline`, so jobs wait in the queue. `PullRequestFetcher` (GitHub App sign-in, stale checks, size limits) is built for that pipeline but not wired in. Milestones are in `docs/spec.md`; next is M1 (MVP review).
+M0 is complete and M1 is in progress. The API has `/health`, OpenAPI and a webhook endpoint that saves a review and queues a job on `review.requested` for pull request events, plus GitHub sign-in (`/api/auth/login`, `me`, `logout`) and `/api/repositories`, which the web app lists. The worker has a review job consumer that is not registered yet, because there is no `IReviewPipeline`, so jobs wait in the queue. `PullRequestFetcher` (GitHub App sign-in, stale checks, size limits) and `ReviewAnalyzer` (chunking, Ollama, saved findings) are built for that pipeline but not wired in. Milestones are in `docs/spec.md`; next is M1 (MVP review).
 
 ## Stack
 
