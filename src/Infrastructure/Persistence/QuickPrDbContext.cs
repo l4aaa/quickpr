@@ -13,6 +13,8 @@ internal class QuickPrDbContext(DbContextOptions<QuickPrDbContext> options) : Db
 
     public DbSet<Review> Reviews => Set<Review>();
 
+    public DbSet<Finding> Findings => Set<Finding>();
+
     public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -23,6 +25,14 @@ internal class QuickPrDbContext(DbContextOptions<QuickPrDbContext> options) : Db
         {
             pullRequest.Property(p => p.Id).ValueGeneratedNever();
             pullRequest.HasOne<Repository>().WithMany().HasForeignKey(p => p.RepositoryId);
+        });
+
+        modelBuilder.Entity<Finding>(finding =>
+        {
+            finding.Property(f => f.Id).ValueGeneratedNever();
+            finding.Property(f => f.Category).HasConversion<string>();
+            finding.Property(f => f.Severity).HasConversion<string>();
+            finding.HasOne<Review>().WithMany().HasForeignKey(f => f.ReviewId);
         });
 
         modelBuilder.Entity<Review>(review =>

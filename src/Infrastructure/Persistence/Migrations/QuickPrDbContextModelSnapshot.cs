@@ -16,7 +16,7 @@ partial class QuickPrDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129184732_AddReviewSkipReason";
+    public override string LastMigrationId => "20261129191928_AddFindings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -66,6 +66,47 @@ partial class QuickPrDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Repositories");
             });
 
+        modelBuilder.Entity("QuickPR.Domain.Reviews.Finding", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Category")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<int>("Line")
+                    .HasColumnType("integer");
+
+                b.Property<string>("LineText")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Message")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Path")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid>("ReviewId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Severity")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Suggestion")
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ReviewId");
+
+                b.ToTable("Findings");
+            });
+
         modelBuilder.Entity("QuickPR.Domain.Reviews.Review", b =>
             {
                 b.Property<Guid>("Id")
@@ -108,6 +149,15 @@ partial class QuickPrDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("QuickPR.Domain.Repositories.Repository", null)
                     .WithMany()
                     .HasForeignKey("RepositoryId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("QuickPR.Domain.Reviews.Finding", b =>
+            {
+                b.HasOne("QuickPR.Domain.Reviews.Review", null)
+                    .WithMany()
+                    .HasForeignKey("ReviewId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

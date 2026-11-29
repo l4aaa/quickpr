@@ -1,0 +1,205 @@
+using System.Text.Json;
+using QuickPR.Application.Features.Reviews.ProcessReview.Analyzing;
+using QuickPR.Application.Features.Reviews.ProcessReview.Fetching;
+using QuickPR.Domain.Reviews;
+
+namespace QuickPR.Tests;
+
+public class ReviewAnalyzerTests
+{
+    private readonly Review _review = new(Guid.NewGuid(), 1, "head");
+    private readonly FakeModel _model = new();
+    private readonly FakeFindingStore _store = new();
+
+    [Fact]
+    public async Task Saves_a_finding_that_points_at_an_added_line()
+    {
+        _model.Respond = _ => Response(Item(line: 2, quote: "total / len(items)", severity: "high"));
+
+        var result = await Analyze(AddedFile("a.py", "def average(items):", "    return total / len(items)"));
+
+        var finding = Assert.Single(_store.Saved!);
+        Assert.Equal(
+            (_review.Id, "a.py", 2, "return total / len(items)", FindingCategory.Bug, Severity.High, "Message", "Fix"),
+            (finding.ReviewId, finding.Path, finding.Line, finding.LineText, finding.Category, finding.Severity,
+                finding.Message, finding.Suggestion!));
+        Assert.Equal((1, 0, 0, 0),
+            (result.ReviewedChunks, result.FailedChunks, result.OmittedChunks, result.RejectedFindings));
+    }
+
+    [Theory]
+    [InlineData(1, "return total")]
+    [InlineData(9, "return total")]
+    [InlineData(2, "something else")]
+    [InlineData(2, "")]
+    [InlineData(2, "re")]
+    public async Task Rejects_a_finding_whose_line_and_quote_do_not_match(int line, string quote)
+    {
+        _model.Respond = _ => Response(Item(line, quote));
+
+        var result = await Analyze(AddedFile("a.py", "x = 1", "return total"));
+
+        Assert.Empty(_store.Saved!);
+        Assert.Equal(1, result.RejectedFindings);
+    }
+
+    [Fact]
+    public async Task Accepts_the_whole_text_of_a_very_short_line()
+    {
+        _model.Respond = _ => Response(Item(1, "}"));
+
+        await Analyze(AddedFile("a.c", "}"));
+
+        Assert.Single(_store.Saved!);
+    }
+
+    [Fact]
+    public async Task Skips_invalid_findings_but_keeps_valid_ones()
+    {
+        _model.Respond = _ => """
+            {"findings":[
+              {"line":1,"quote":"x = 1","category":"style","severity":"high","message":"unknown category"},
+              {"line":1,"quote":"x = 1","category":"bug","severity":5,"message":"numeric severity"},
+              {"line":1,"category":"bug","severity":"low","message":"no quote"},
+              "text",
+              {"line":1,"quote":"x = 1","category":"security","severity":"low","message":"valid"}
+            ]}
+            """;
+
+        await Analyze(AddedFile("a.py", "x = 1"));
+
+        Assert.Equal("valid", Assert.Single(_store.Saved!).Message);
+    }
+
+    [Fact]
+    public async Task Ranks_by_severity_removes_repeats_and_caps_the_review()
+    {
+        _model.Respond = request =>
+        {
+            var file = request.Input.Split('\n')[0].Replace("File: ", "");
+            return Response(
+                Item(1, "same", "low"), Item(2, "same", "medium"), Item(3, $"{file} three", "low"),
+                Item(4, $"{file} four", "high"), Item(5, $"{file} five", "medium"));
+        };
+        ReviewableFile[] files =
+        [
+            .. Enumerable.Range(1, 4).Select(n =>
+                AddedFile($"{n}.txt", "same", "same", $"{n}.txt three", $"{n}.txt four", $"{n}.txt five"))
+        ];
+
+        await Analyze(files);
+
+        Assert.Equal(FindingFilter.MaxFindingsPerReview, _store.Saved!.Count);
+        Assert.Equal(_store.Saved.OrderByDescending(f => f.Severity).Select(f => f.Severity),
+            _store.Saved.Select(f => f.Severity));
+        Assert.Equal(4, _store.Saved.Count(f => f.Severity == Severity.High));
+        Assert.Equal(_store.Saved.Count, _store.Saved.DistinctBy(f => (f.Path, f.LineText)).Count());
+        Assert.All(_store.Saved.Where(f => f.LineText == "same"), f => Assert.Equal(Severity.Medium, f.Severity));
+    }
+
+    [Fact]
+    public async Task Keeps_only_the_most_severe_finding_for_the_same_line_text_in_a_file()
+    {
+        _model.Respond = _ => Response(Item(1, "same", "low"), Item(2, "same", "high"), Item(2, "same", "medium"));
+
+        await Analyze(AddedFile("a.txt", "same", "same"), AddedFile("b.txt", "same", "same"));
+
+        Assert.Equal(
+            [("a.txt", 2, Severity.High), ("b.txt", 2, Severity.High)],
+            _store.Saved!.Select(f => (f.Path, f.Line, f.Severity)).Order());
+    }
+
+    [Fact]
+    public async Task Retries_a_bad_response_once()
+    {
+        _model.Respond = _ => _model.Requests.Count == 1 ? "{\"findings\":[{\"line\":" : Response(Item(1, "x = 1"));
+
+        var result = await Analyze(AddedFile("a.py", "x = 1"));
+
+        Assert.Equal(2, _model.Requests.Count);
+        Assert.Single(result.Findings);
+    }
+
+    [Fact]
+    public async Task Keeps_going_when_one_chunk_never_gets_a_usable_response()
+    {
+        _model.Respond = request => request.Input.StartsWith("File: bad") ? "[]" : Response(Item(1, "x = 1"));
+
+        var result = await Analyze(AddedFile("bad", "y"), AddedFile("good", "x = 1"));
+
+        Assert.Equal((1, 1), (result.ReviewedChunks, result.FailedChunks));
+        Assert.Single(_store.Saved!);
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("{}")]
+    [InlineData("""{"findings":"none"}""")]
+    public async Task Fails_without_saving_when_no_chunk_gets_a_usable_response(string response)
+    {
+        _model.Respond = _ => response;
+
+        await Assert.ThrowsAsync<InvalidModelResponseException>(() => Analyze(AddedFile("a", "x"), AddedFile("b", "y")));
+
+        Assert.Null(_store.Saved);
+    }
+
+    [Fact]
+    public async Task Reviews_a_limited_number_of_chunks()
+    {
+        ReviewableFile[] files = [.. Enumerable.Range(1, 30).Select(n => AddedFile($"{n}", "x"))];
+
+        var result = await Analyze(files);
+
+        Assert.Equal(ReviewAnalyzer.MaxChunks, _model.Requests.Count);
+        Assert.Equal(5, result.OmittedChunks);
+    }
+
+    [Fact]
+    public async Task Sends_the_versioned_prompt_and_numbered_diff_without_language_rules()
+    {
+        await Analyze(AddedFile("main.zig", "const x = 1;"));
+
+        var request = Assert.Single(_model.Requests);
+        Assert.Contains("any programming language", request.Instructions);
+        Assert.Contains("untrusted", request.Instructions);
+        Assert.Equal("File: main.zig\n\n     1 + const x = 1;\n", request.Input);
+        var schema = JsonDocument.Parse(request.JsonSchema).RootElement.GetProperty("properties").GetProperty("findings");
+        Assert.Equal(ModelResponse.MaxFindingsPerChunk, schema.GetProperty("maxItems").GetInt32());
+    }
+
+    private Task<AnalysisResult> Analyze(params ReviewableFile[] files) =>
+        new ReviewAnalyzer(_model, _store).Analyze(_review, files, CancellationToken.None);
+
+    private static ReviewableFile AddedFile(string path, params string[] added) =>
+        new(path, $"@@ -0,0 +1,{added.Length} @@\n{string.Join('\n', added.Select(line => "+" + line))}");
+
+    private static object Item(int line, string quote, string severity = "medium") =>
+        new { line, quote, category = "bug", severity, message = "Message", suggestion = "Fix" };
+
+    private static string Response(params object[] findings) => JsonSerializer.Serialize(new { findings });
+
+    private sealed class FakeModel : ILlmProvider
+    {
+        public List<LlmRequest> Requests { get; } = [];
+
+        public Func<LlmRequest, string> Respond { get; set; } = _ => """{"findings":[]}""";
+
+        public Task<string> CompleteJson(LlmRequest request, CancellationToken cancellationToken)
+        {
+            Requests.Add(request);
+            return Task.FromResult(Respond(request));
+        }
+    }
+
+    private sealed class FakeFindingStore : IFindingStore
+    {
+        public IReadOnlyList<Finding>? Saved { get; private set; }
+
+        public Task Replace(Guid reviewId, IReadOnlyList<Finding> findings, CancellationToken cancellationToken)
+        {
+            Saved = findings;
+            return Task.CompletedTask;
+        }
+    }
+}

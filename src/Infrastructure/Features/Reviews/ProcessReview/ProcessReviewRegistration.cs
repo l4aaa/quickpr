@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using QuickPR.Application.Features.Reviews.ProcessReview;
+using QuickPR.Application.Features.Reviews.ProcessReview.Analyzing;
 using QuickPR.Application.Features.Reviews.ProcessReview.Fetching;
 using QuickPR.Infrastructure.Features.Reviews.Shared;
 
@@ -12,6 +13,15 @@ public static class ProcessReviewRegistration
         services.TryAddReviewStore();
         return services.AddScoped<ProcessReviewHandler>();
     }
+
+    public static IServiceCollection AddReviewAnalysis(this IServiceCollection services, OllamaOptions options) =>
+        services
+            .AddSingleton(options)
+            .AddKeyedSingleton<HttpMessageHandler>("Ollama",
+                (_, _) => new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2) })
+            .AddSingleton<ILlmProvider, OllamaLlmProvider>()
+            .AddScoped<IFindingStore, FindingStore>()
+            .AddScoped<ReviewAnalyzer>();
 
     public static IServiceCollection AddPullRequestFetching(this IServiceCollection services) =>
         services

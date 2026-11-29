@@ -82,6 +82,17 @@ The consumer takes one job at a time from `review.requested` and acknowledges it
 
 The worker side signs in as the GitHub App (`GitHub__AppId` and the mounted key) and caches each installation token in Redis until shortly before it expires. A review is marked `Skipped`, with a reason, if the pull request is closed, has a newer commit, changes more than 20 files or 800 lines, or has no patch to review. Removed files and files without a patch count toward the limits but are not reviewed.
 
+## Analyzing changes
+
+Each file's patch is rendered with new-file line numbers and split into chunks of at most 6,000 characters, never mixing files. Lines over 1,000 characters are left out. Each chunk is sent to Ollama with the prompt in `Features/Reviews/ProcessReview/Analyzing/Prompts` (a changed prompt gets a new file name) and a JSON schema, an 8k context, at most 5 findings and 1,500 output tokens.
+
+- A finding is kept only if its line was added and its quote matches that line. This checks the location, not whether the finding is true.
+- Repeated findings on the same line text in a file are merged, then findings are ranked by severity and capped at 10.
+- A chunk with an unusable response is tried twice, then skipped. If no chunk works, the attempt fails and the job is retried.
+- At most 25 chunks are reviewed per pull request.
+
+With `qwen3.5:4b` on an Arc 130V and `review-v1.md`, no chunk failed and no finding was rejected. A 14-line sample (three runs, 5 to 29 seconds) found one of three planted bugs, on the correct line, each time. Merged pull requests of 125 and 317 changed lines took 39 and 23 seconds (one run each); none of their 9 findings was judged a real bug, and several false ones were rated high.
+
 ## Sign-in
 
 Open http://localhost:8080 and sign in. The dashboard lists the repositories where the app is installed and you are an admin. The API does not start without `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
