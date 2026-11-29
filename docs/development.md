@@ -112,4 +112,4 @@ The session lasts as long as GitHub's user token (8 hours by default). The keys 
 ## CI and images
 
 - `ci.yml` runs on every PR and push to `main`: backend build and test (with containers), web lint and build, compose validation and image builds. The `backend`, `web` and `docker` checks must pass before merging.
-- `publish.yml` runs on pushes to `main` and `v*` tags and pushes `ghcr.io/l4aaa/quickpr-{api,worker,web}`, tagged by commit SHA, semver and `latest`.
+- `publish.yml` runs on pushes to `main` and `v*` tags and pushes `ghcr.io/l4aaa/quickpr-{api,worker,web}`, tagged by commit SHA, semver and `latest`. The images are public. `docker-compose.yml` names the `latest` images, so `start.ps1` runs what CI built from `main`; `pwsh ./start.ps1 up --build` replaces them locally with images built from the checkout.
