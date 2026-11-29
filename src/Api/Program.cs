@@ -1,3 +1,7 @@
+using QuickPR.Api.Authentication;
+using QuickPR.Api.Authentication.GetCurrentUser;
+using QuickPR.Api.Authentication.SignIn;
+using QuickPR.Api.Authentication.SignOut;
 using QuickPR.Api.Webhooks.ReceiveGitHubWebhook;
 using QuickPR.Application.Reviews.QueueReview;
 using QuickPR.Infrastructure;
@@ -8,6 +12,7 @@ builder.Services.AddInfrastructure(name =>
     builder.Configuration.GetConnectionString(name)
     ?? throw new InvalidOperationException($"Connection string {name} is not configured"));
 builder.Services.AddScoped<QueueReviewHandler>();
+builder.Services.AddGitHubAuthentication(builder.Configuration);
 
 var app = builder.Build();
 await app.Services.MigrateDatabase();
@@ -19,6 +24,9 @@ if (app.Environment.IsDevelopment())
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapReceiveGitHubWebhook();
+app.MapSignIn();
+app.MapGetCurrentUser();
+app.MapSignOut();
 
 app.Run();
 

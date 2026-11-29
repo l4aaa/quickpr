@@ -65,7 +65,13 @@ Deliveries are not queued while the forwarder is stopped. The smee channel page 
 
 - The compose stack does not mount the private key into the `api` and `worker` containers.
 - The worker has no features, so jobs wait in the `review.requested` queue.
-- `dotnet run --project src/Api` needs reachable PostgreSQL, Redis and RabbitMQ (`ConnectionStrings__Postgres`, `__Redis`, `__RabbitMq`) and `GitHub__WebhookSecret`. Compose does not publish those ports.
+- `dotnet run --project src/Api` needs reachable PostgreSQL, Redis and RabbitMQ (`ConnectionStrings__Postgres`, `__Redis`, `__RabbitMq`) and `GitHub__WebhookSecret`, `GitHub__ClientId` and `GitHub__ClientSecret`. Compose does not publish those ports.
+
+## Sign-in
+
+Open http://localhost:8080/api/auth/login. `/api/auth/me` then returns your GitHub ID and login. The API does not start without `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
+
+The session lasts as long as GitHub's user token (8 hours by default). The keys that encrypt the cookie are kept in the `api-keys` volume. The cookie is `Secure`, which Chrome, Edge and Firefox accept on `http://localhost`; Safari may not.
 
 ## CI and images
 
