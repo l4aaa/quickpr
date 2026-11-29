@@ -45,7 +45,7 @@ public class PullRequestFetcher(IReviewTargets targets, IPullRequestSource sourc
             : new FetchResult(null, reviewable);
     }
 
-    private async Task<SkipReason?> FindStaleness(
+    public async Task<SkipReason?> FindStaleness(
         ReviewTarget target, Review review, CancellationToken cancellationToken)
     {
         var state = await source.GetState(target, cancellationToken);

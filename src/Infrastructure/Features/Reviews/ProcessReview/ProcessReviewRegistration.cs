@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using QuickPR.Application.Features.Reviews.ProcessReview;
 using QuickPR.Application.Features.Reviews.ProcessReview.Analyzing;
 using QuickPR.Application.Features.Reviews.ProcessReview.Fetching;
+using QuickPR.Application.Features.Reviews.ProcessReview.Publishing;
 using QuickPR.Infrastructure.Features.Reviews.Shared;
 
 namespace QuickPR.Infrastructure.Features.Reviews.ProcessReview;
@@ -28,4 +29,10 @@ public static class ProcessReviewRegistration
             .AddSingleton<IPullRequestSource, GitHubPullRequestSource>()
             .AddScoped<IReviewTargets, ReviewTargets>()
             .AddScoped<PullRequestFetcher>();
+
+    public static IServiceCollection AddReviewPublishing(this IServiceCollection services) =>
+        services
+            .AddScoped<IPostedFindings, PostedFindings>()
+            .AddSingleton<IReviewPoster, GitHubReviewPoster>()
+            .AddScoped<IReviewPipeline, ReviewPipeline>();
 }

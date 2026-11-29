@@ -10,7 +10,7 @@ internal class GitHubPullRequestSource(GitHubInstallations installations) : IPul
 
     public Task<PullRequestState> GetState(ReviewTarget target, CancellationToken cancellationToken)
     {
-        var (owner, name) = Split(target);
+        var (owner, name) = target.Repository();
 
         return installations.Execute(target.InstallationId, async client =>
         {
@@ -21,7 +21,7 @@ internal class GitHubPullRequestSource(GitHubInstallations installations) : IPul
 
     public Task<IReadOnlyList<ChangedFile>> ListFiles(ReviewTarget target, CancellationToken cancellationToken)
     {
-        var (owner, name) = Split(target);
+        var (owner, name) = target.Repository();
 
         return installations.Execute<IReadOnlyList<ChangedFile>>(target.InstallationId, async client =>
         {
@@ -32,11 +32,5 @@ internal class GitHubPullRequestSource(GitHubInstallations installations) : IPul
                     file.FileName, file.Status == "removed", file.Changes, file.Patch))
             ];
         }, cancellationToken);
-    }
-
-    private static (string Owner, string Name) Split(ReviewTarget target)
-    {
-        var parts = target.RepositoryFullName.Split('/', 2);
-        return (parts[0], parts[1]);
     }
 }
