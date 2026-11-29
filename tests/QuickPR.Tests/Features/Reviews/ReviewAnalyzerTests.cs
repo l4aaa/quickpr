@@ -132,6 +132,35 @@ public class ReviewAnalyzerTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Counts_a_chunk_as_failed_when_its_model_call_errors_or_times_out(bool timeout)
+    {
+        _model.Respond = request => request.Input.StartsWith("File: bad")
+            ? throw (timeout ? new TaskCanceledException("Timed out") : new HttpRequestException("Server error"))
+            : Response(Item(1, "x = 1"));
+
+        var result = await Analyze(AddedFile("bad", "y"), AddedFile("good", "x = 1"));
+
+        Assert.Equal((1, 1), (result.ReviewedChunks, result.FailedChunks));
+        Assert.Equal(3, _model.Requests.Count);
+        Assert.Single(_store.Saved!);
+    }
+
+    [Fact]
+    public async Task Stops_when_the_job_is_cancelled()
+    {
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+        _model.Respond = _ => throw new TaskCanceledException("Cancelled", null, cancelled.Token);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new ReviewAnalyzer(_model, _store).Analyze(_review, [AddedFile("a", "x")], cancelled.Token));
+
+        Assert.Single(_model.Requests);
+    }
+
+    [Theory]
     [InlineData("not json")]
     [InlineData("{}")]
     [InlineData("""{"findings":"none"}""")]

@@ -59,13 +59,13 @@ public class AnalysisInfrastructureTests(ApiFixture api)
     }
 
     [Fact]
-    public async Task An_Ollama_error_fails_the_attempt()
+    public async Task An_Ollama_error_on_every_chunk_fails_the_attempt()
     {
         _ollama.Status = HttpStatusCode.InternalServerError;
         using var host = CreateHost();
         var review = await GivenReview();
 
-        await Assert.ThrowsAsync<HttpRequestException>(
+        await Assert.ThrowsAsync<InvalidModelResponseException>(
             () => Analyze(host, review, [new("a.py", "@@ -0,0 +1 @@\n+x")]));
     }
 

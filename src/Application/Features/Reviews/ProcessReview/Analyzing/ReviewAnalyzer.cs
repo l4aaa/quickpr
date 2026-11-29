@@ -58,13 +58,27 @@ public class ReviewAnalyzer(ILlmProvider llm, IFindingStore store)
 
         for (var attempt = 1; attempt <= AttemptsPerChunk; attempt++)
         {
-            if (ModelResponse.Parse(await llm.CompleteJson(request, cancellationToken)) is { } findings)
+            if (await Complete(request, cancellationToken) is { } response
+                && ModelResponse.Parse(response) is { } findings)
             {
                 return [.. findings.Take(ModelResponse.MaxFindingsPerChunk)];
             }
         }
 
         return null;
+    }
+
+    private async Task<string?> Complete(LlmRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await llm.CompleteJson(request, cancellationToken);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException
+                                          && !cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
     }
 
     private static string LoadPrompt(string name)
