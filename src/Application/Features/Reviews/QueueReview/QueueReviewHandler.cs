@@ -6,7 +6,7 @@ public class QueueReviewHandler(IQueueReviewStore store, IReviewLock reviewLock,
 {
     public async Task<QueueReviewResult> Handle(QueueReviewCommand command, CancellationToken cancellationToken)
     {
-        if (!command.IsOpen || command.IsDraft || command.IsByBot)
+        if (!command.IsOpen)
         {
             return QueueReviewResult.Skipped;
         }

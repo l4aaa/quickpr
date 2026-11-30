@@ -37,13 +37,9 @@ public record PullRequestEvent(
         new Repository(Repository.Id, Repository.FullName, Installation.Id),
         new PullRequest(PullRequest.Id, Repository.Id, PullRequest.Number, PullRequest.Title),
         PullRequest.Head.Sha,
-        IsOpen: PullRequest.State == "open",
-        IsDraft: PullRequest.Draft,
-        IsByBot: PullRequest.User.Type == "Bot");
+        IsOpen: PullRequest.State == "open");
 
-    public record PullRequestData(long Id, int Number, string Title, string State, bool Draft, UserData User, HeadData Head);
-
-    public record UserData(string Type);
+    public record PullRequestData(long Id, int Number, string Title, string State, HeadData Head);
 
     public record HeadData(string Sha);
 
