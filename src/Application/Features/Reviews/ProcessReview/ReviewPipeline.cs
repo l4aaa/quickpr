@@ -14,13 +14,14 @@ public class ReviewPipeline(
 {
     public async Task<SkipReason?> Run(Review review, CancellationToken cancellationToken)
     {
+        var target = await targets.Get(review.Id, cancellationToken);
         var fetched = await fetcher.Fetch(review, cancellationToken);
         if (fetched.SkipReason is { } skipReason)
         {
+            await ExplainSkip(target, skipReason, cancellationToken);
             return skipReason;
         }
 
-        var target = await targets.Get(review.Id, cancellationToken);
         if (await poster.HasPosted(target, ReviewComposer.Marker(review.Id), cancellationToken))
         {
             return null;
@@ -43,6 +44,15 @@ public class ReviewPipeline(
         }
 
         return null;
+    }
+
+    private async Task ExplainSkip(ReviewTarget target, SkipReason reason, CancellationToken cancellationToken)
+    {
+        if (SkipNotice.Compose(reason) is { } body
+            && !await poster.HasCommented(target, SkipNotice.Marker(reason), cancellationToken))
+        {
+            await poster.Comment(target, body, cancellationToken);
+        }
     }
 
     private static Dictionary<(string Path, int Line), string> AddedLines(IEnumerable<ReviewableFile> files) =>

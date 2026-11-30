@@ -129,6 +129,81 @@ public class PublishReviewTests(ApiFixture api) : IAsyncLifetime
             posted.GetProperty("body").GetString());
     }
 
+    [Theory]
+    [InlineData("draft", SkipReason.Draft, "draft")]
+    [InlineData("bot", SkipReason.ByBot, "opened by bots")]
+    [InlineData("files", SkipReason.TooManyFiles, "more than 20 files")]
+    [InlineData("lines", SkipReason.TooManyLines, "more than 800 lines")]
+    public async Task Explains_a_skipped_pull_request_with_one_comment(string kind, SkipReason expected, string explanation)
+    {
+        GivenSkip(kind);
+
+        Assert.Equal(expected, await Run());
+        Assert.Equal(expected, await Run());
+
+        var comment = Assert.Single(_gitHub.Comments);
+        Assert.StartsWith($"<!-- quickpr-skip:{expected} -->\n", comment);
+        Assert.Contains(explanation, comment);
+        Assert.Empty(_gitHub.Posted);
+        Assert.Equal(0, _model.Calls);
+    }
+
+    [Fact]
+    public async Task Each_skip_reason_is_explained_once_per_pull_request()
+    {
+        GivenSkip("draft");
+        await Run();
+        _gitHub.Draft = false;
+        GivenSkip("lines");
+
+        await Run();
+        await Run();
+
+        Assert.Equal(2, _gitHub.Comments.Count);
+    }
+
+    [Theory]
+    [InlineData("closed", Head, SkipReason.Closed)]
+    [InlineData("open", "newer-sha", SkipReason.Outdated)]
+    public async Task Does_not_comment_on_a_closed_or_outdated_pull_request(string state, string sha, SkipReason expected)
+    {
+        _gitHub.Draft = true;
+        _gitHub.States.Enqueue((state, sha));
+
+        Assert.Equal(expected, await Run());
+
+        Assert.Empty(_gitHub.Comments);
+    }
+
+    [Fact]
+    public async Task Does_not_comment_when_there_is_nothing_to_review()
+    {
+        _gitHub.Files = [new { filename = "image.png", status = "added", changes = 0, patch = (string?)null }];
+
+        Assert.Equal(SkipReason.NothingToReview, await Run());
+
+        Assert.Empty(_gitHub.Comments);
+    }
+
+    private void GivenSkip(string kind)
+    {
+        switch (kind)
+        {
+            case "draft":
+                _gitHub.Draft = true;
+                break;
+            case "bot":
+                _gitHub.Author = "Bot";
+                break;
+            case "files":
+                _gitHub.Files = [.. Enumerable.Range(1, 21).Select(n => new { filename = $"{n}.py", status = "added", changes = 1, patch = (string?)"@@" })];
+                break;
+            default:
+                _gitHub.Files = [new { filename = "a.py", status = "added", changes = 801, patch = (string?)Patch }];
+                break;
+        }
+    }
+
     private async Task<SkipReason?> Run()
     {
         await using var scope = _host.Services.CreateAsyncScope();
@@ -168,10 +243,20 @@ public class PublishReviewTests(ApiFixture api) : IAsyncLifetime
     {
         public const string Token = "installation-token";
         private const string PullRequest = "https://api.github.com/repos/owner/repo/pulls/7";
+        private const string IssueComments = "https://api.github.com/repos/owner/repo/issues/7/comments";
 
         public Queue<(string State, string Sha)> States { get; } = new();
 
         public List<string> ExistingReviews { get; } = [];
+
+        public List<string> Comments { get; } = [];
+
+        public bool Draft { get; set; }
+
+        public string Author { get; set; } = "User";
+
+        public List<object> Files { get; set; } =
+            [new { filename = "a.py", status = "added", changes = 2, patch = (string?)Patch }];
 
         public List<JsonElement> Posted { get; } = [];
 
@@ -191,12 +276,25 @@ public class PublishReviewTests(ApiFixture api) : IAsyncLifetime
             if (request.Method == HttpMethod.Get && path == PullRequest)
             {
                 var (state, sha) = States.TryDequeue(out var next) ? next : ("open", Head);
-                return Respond(HttpStatusCode.OK, new { number = 7, state, head = new { sha } });
+                return Respond(HttpStatusCode.OK,
+                    new { number = 7, state, draft = Draft, user = new { login = "author", type = Author }, head = new { sha } });
             }
 
             if (request.Method == HttpMethod.Get && path == $"{PullRequest}/files")
             {
-                return Respond(HttpStatusCode.OK, new[] { new { filename = "a.py", status = "added", changes = 2, patch = Patch } });
+                return Respond(HttpStatusCode.OK, Files);
+            }
+
+            if (request.Method == HttpMethod.Get && path == IssueComments)
+            {
+                return Respond(HttpStatusCode.OK, Comments.Select((body, index) => new { id = index + 1, body }));
+            }
+
+            if (request.Method == HttpMethod.Post && path == IssueComments)
+            {
+                using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
+                Comments.Add(json.RootElement.GetProperty("body").GetString()!);
+                return Respond(HttpStatusCode.Created, new { id = Comments.Count });
             }
 
             if (request.Method == HttpMethod.Get && path == $"{PullRequest}/reviews")
