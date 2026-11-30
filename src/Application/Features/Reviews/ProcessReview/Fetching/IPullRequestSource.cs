@@ -7,6 +7,6 @@ public interface IPullRequestSource
     Task<IReadOnlyList<ChangedFile>> ListFiles(ReviewTarget target, CancellationToken cancellationToken);
 }
 
-public record PullRequestState(bool IsOpen, string HeadSha);
+public record PullRequestState(bool IsOpen, string HeadSha, bool IsDraft, bool IsByBot);
 
 public record ChangedFile(string Path, bool IsRemoved, int ChangedLines, string? Patch);

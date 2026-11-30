@@ -119,6 +119,29 @@ public class FetchPullRequestTests(ApiFixture api) : IAsyncLifetime
         Assert.Equal(0, _gitHub.FilePages);
     }
 
+    [Theory]
+    [InlineData(true, "User", SkipReason.Draft)]
+    [InlineData(false, "Bot", SkipReason.ByBot)]
+    public async Task Skips_a_draft_or_bot_pull_request_without_listing_files(
+        bool draft, string author, SkipReason expected)
+    {
+        (_gitHub.Draft, _gitHub.Author) = (draft, author);
+
+        var result = await Fetch();
+
+        Assert.Equal(expected, result.SkipReason);
+        Assert.Equal(0, _gitHub.FilePages);
+    }
+
+    [Fact]
+    public async Task A_closed_draft_is_skipped_as_closed()
+    {
+        _gitHub.Draft = true;
+        _gitHub.States.Enqueue(("closed", Head));
+
+        Assert.Equal(SkipReason.Closed, (await Fetch()).SkipReason);
+    }
+
     [Fact]
     public async Task Skips_when_a_new_commit_arrives_while_files_are_listed()
     {
@@ -185,6 +208,10 @@ public class FetchPullRequestTests(ApiFixture api) : IAsyncLifetime
 
         public Queue<(string State, string Sha)> States { get; } = new();
 
+        public bool Draft { get; set; }
+
+        public string Author { get; set; } = "User";
+
         public int TokensIssued { get; private set; }
 
         public int FilePages { get; private set; }
@@ -219,7 +246,8 @@ public class FetchPullRequestTests(ApiFixture api) : IAsyncLifetime
             if (path == $"{Api}/repos/owner/repo/pulls/7")
             {
                 var (state, sha) = States.TryDequeue(out var next) ? next : ("open", Head);
-                return Respond(HttpStatusCode.OK, new { number = 7, state, head = new { sha } });
+                return Respond(HttpStatusCode.OK,
+                    new { number = 7, state, draft = Draft, user = new { login = "author", type = Author }, head = new { sha } });
             }
 
             if (path == $"{Api}/repos/owner/repo/pulls/7/files")

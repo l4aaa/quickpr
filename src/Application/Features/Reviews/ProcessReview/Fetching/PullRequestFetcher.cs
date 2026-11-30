@@ -4,14 +4,15 @@ namespace QuickPR.Application.Features.Reviews.ProcessReview.Fetching;
 
 public class PullRequestFetcher(IReviewTargets targets, IPullRequestSource source)
 {
-    private const int MaxFiles = 20;
-    private const int MaxChangedLines = 800;
+    public const int MaxFiles = 20;
+    public const int MaxChangedLines = 800;
 
     public async Task<FetchResult> Fetch(Review review, CancellationToken cancellationToken)
     {
         var target = await targets.Get(review.Id, cancellationToken);
 
-        if (await FindStaleness(target, review, cancellationToken) is { } before)
+        var state = await source.GetState(target, cancellationToken);
+        if ((Staleness(state, review) ?? Exclusion(state)) is { } before)
         {
             return FetchResult.Skip(before);
         }
@@ -46,14 +47,16 @@ public class PullRequestFetcher(IReviewTargets targets, IPullRequestSource sourc
     }
 
     public async Task<SkipReason?> FindStaleness(
-        ReviewTarget target, Review review, CancellationToken cancellationToken)
-    {
-        var state = await source.GetState(target, cancellationToken);
-        if (!state.IsOpen)
-        {
-            return SkipReason.Closed;
-        }
+        ReviewTarget target, Review review, CancellationToken cancellationToken) =>
+        Staleness(await source.GetState(target, cancellationToken), review);
 
-        return state.HeadSha == review.HeadSha ? null : SkipReason.Outdated;
-    }
+    private static SkipReason? Staleness(PullRequestState state, Review review) =>
+        !state.IsOpen ? SkipReason.Closed
+        : state.HeadSha != review.HeadSha ? SkipReason.Outdated
+        : null;
+
+    private static SkipReason? Exclusion(PullRequestState state) =>
+        state.IsDraft ? SkipReason.Draft
+        : state.IsByBot ? SkipReason.ByBot
+        : null;
 }

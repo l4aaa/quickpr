@@ -6,5 +6,7 @@ public enum SkipReason
     Outdated,
     TooManyFiles,
     TooManyLines,
-    NothingToReview
+    NothingToReview,
+    Draft,
+    ByBot
 }
