@@ -8,6 +8,4 @@ public record QueueReviewCommand(
     Repository Repository,
     PullRequest PullRequest,
     string HeadSha,
-    bool IsOpen,
-    bool IsDraft,
-    bool IsByBot);
+    bool IsOpen);

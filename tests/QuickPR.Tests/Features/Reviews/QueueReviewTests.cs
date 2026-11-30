@@ -63,6 +63,7 @@ public class QueueReviewTests(ApiFixture api) : IAsyncLifetime
 
     [Theory]
     [InlineData(ReviewStatus.Skipped, SkipReason.Closed, ReviewStatus.Queued)]
+    [InlineData(ReviewStatus.Skipped, SkipReason.Draft, ReviewStatus.Queued)]
     [InlineData(ReviewStatus.Failed, null, ReviewStatus.Queued)]
     [InlineData(ReviewStatus.Skipped, SkipReason.Outdated, ReviewStatus.Skipped)]
     [InlineData(ReviewStatus.Skipped, SkipReason.TooManyLines, ReviewStatus.Skipped)]
@@ -84,18 +85,28 @@ public class QueueReviewTests(ApiFixture api) : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("closed", "closed", false, "User")]
-    [InlineData("labeled", "open", false, "User")]
-    [InlineData("opened", "closed", false, "User")]
-    [InlineData("opened", "open", true, "User")]
-    [InlineData("opened", "open", false, "Bot")]
-    public async Task Ignored_pull_requests_are_not_queued(string action, string state, bool draft, string author)
+    [InlineData("closed", "closed")]
+    [InlineData("labeled", "open")]
+    [InlineData("opened", "closed")]
+    public async Task Ignored_pull_requests_are_not_queued(string action, string state)
     {
-        var response = await Deliver(api, NewDelivery(), Payload(action, state: state, draft: draft, author: author));
+        var response = await Deliver(api, NewDelivery(), Payload(action, state: state));
 
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
         Assert.Empty(await Reviews());
         Assert.Empty(await DrainQueue());
+    }
+
+    [Theory]
+    [InlineData(true, "User")]
+    [InlineData(false, "Bot")]
+    public async Task Draft_and_bot_pull_requests_are_queued_so_the_worker_can_explain_the_skip(bool draft, string author)
+    {
+        var response = await Deliver(api, NewDelivery(), Payload("opened", draft: draft, author: author));
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        Assert.Equal(ReviewStatus.Queued, Assert.Single(await Reviews()).Status);
+        Assert.Single(await DrainQueue());
     }
 
     [Theory]

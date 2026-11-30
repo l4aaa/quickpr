@@ -6,6 +6,10 @@ public interface IReviewPoster
 {
     Task<bool> HasPosted(ReviewTarget target, string marker, CancellationToken cancellationToken);
 
+    Task<bool> HasCommented(ReviewTarget target, string marker, CancellationToken cancellationToken);
+
+    Task Comment(ReviewTarget target, string body, CancellationToken cancellationToken);
+
     Task<bool> Post(
         ReviewTarget target,
         string commitSha,

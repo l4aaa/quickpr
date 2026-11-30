@@ -20,6 +20,25 @@ internal class GitHubReviewPoster(GitHubInstallations installations) : IReviewPo
         }, cancellationToken);
     }
 
+    public Task<bool> HasCommented(ReviewTarget target, string marker, CancellationToken cancellationToken)
+    {
+        var (owner, name) = target.Repository();
+
+        return installations.Execute(target.InstallationId, async client =>
+        {
+            var comments = await client.Issue.Comment.GetAllForIssue(owner, name, target.PullRequestNumber, AllPages);
+            return comments.Any(comment => comment.Body?.Contains(marker, StringComparison.Ordinal) == true);
+        }, cancellationToken);
+    }
+
+    public Task Comment(ReviewTarget target, string body, CancellationToken cancellationToken)
+    {
+        var (owner, name) = target.Repository();
+
+        return installations.Execute(target.InstallationId,
+            client => client.Issue.Comment.Create(owner, name, target.PullRequestNumber, body), cancellationToken);
+    }
+
     public Task<bool> Post(
         ReviewTarget target,
         string commitSha,

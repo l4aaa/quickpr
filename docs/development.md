@@ -79,7 +79,7 @@ The consumer takes one job at a time from `review.requested` and acknowledges it
 
 ## Fetching pull requests
 
-The worker side signs in as the GitHub App (`GitHub__AppId` and the mounted key) and caches each installation token in Redis until shortly before it expires. A review is marked `Skipped`, with a reason, if the pull request is closed, has a newer commit, changes more than 20 files or 800 lines, or has no patch to review. Removed files and files without a patch count toward the limits but are not reviewed.
+The worker side signs in as the GitHub App (`GitHub__AppId` and the mounted key) and caches each installation token in Redis until shortly before it expires. A review is marked `Skipped`, with a reason, if the pull request is closed, has a newer commit, is a draft, was opened by a bot, changes more than 20 files or 800 lines, or has no patch to review. The API queues draft and bot pull requests like any other, so the worker can explain the skip. Removed files and files without a patch count toward the limits but are not reviewed.
 
 ## Analyzing changes
 
@@ -101,7 +101,11 @@ Each review is posted as one GitHub pull request review with the `COMMENT` event
 - The head commit is checked again right before posting; a newer commit or a closed pull request skips the review.
 - If GitHub rejects the inline comments (422), the same review is posted without them and lists the findings in its body.
 - Model text is untrusted. Messages are Markdown-escaped and mentions and `#` references are broken with a word joiner, so a comment cannot notify anyone, link, embed images or change formatting. A suggestion becomes a one-click `suggestion` block only if it is a single line of code that reuses most of the original line's words and does not end with a period; it keeps the line's indentation. Otherwise it is shown as plain text.
-- A review skipped because the pull request was closed, or one that failed, is queued again when a new event arrives for the same commit.
+- A review skipped because the pull request was closed or a draft, or one that failed, is queued again when a new event arrives for the same commit, such as `ready_for_review`.
+
+## Skip comments
+
+A pull request skipped as a draft, as opened by a bot, or for changing more than 20 files or 800 lines gets one comment that says why and what to do (FR-18). The comment starts with a hidden marker, `<!-- quickpr-skip:<reason> -->`, and the worker does not post it again if a comment with the same marker is already on the pull request. So each reason is explained at most once per pull request, whatever the number of commits, events or retries. Closed, outdated and empty pull requests get no comment.
 
 ## Sign-in
 

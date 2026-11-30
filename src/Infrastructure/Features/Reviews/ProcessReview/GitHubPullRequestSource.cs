@@ -15,7 +15,8 @@ internal class GitHubPullRequestSource(GitHubInstallations installations) : IPul
         return installations.Execute(target.InstallationId, async client =>
         {
             var pullRequest = await client.PullRequest.Get(owner, name, target.PullRequestNumber);
-            return new PullRequestState(pullRequest.State.Value == ItemState.Open, pullRequest.Head.Sha);
+            return new PullRequestState(pullRequest.State.Value == ItemState.Open, pullRequest.Head.Sha,
+                pullRequest.Draft, pullRequest.User?.Type == AccountType.Bot);
         }, cancellationToken);
     }
 
