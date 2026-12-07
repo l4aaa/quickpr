@@ -28,6 +28,7 @@ public class FetchPullRequestTests(ApiFixture api) : IAsyncLifetime
     private FakeGitHubApp _gitHub = null!;
     private IHost _host = null!;
     private Review _review = null!;
+    private string[] _ignored = [];
 
     public async Task InitializeAsync()
     {
@@ -216,6 +217,63 @@ public class FetchPullRequestTests(ApiFixture api) : IAsyncLifetime
         Assert.Equal(SkipReason.NothingToReview, (await Fetch()).SkipReason);
     }
 
+    [Fact]
+    public async Task Ignored_files_are_not_reviewed_and_do_not_count_toward_the_limits()
+    {
+        _ignored = ["vendor/**", "**/*.lock"];
+        _gitHub.Files =
+        [
+            .. Enumerable.Range(1, 30).Select(n => ChangedFileJson($"vendor/lib/{n}.js", changes: 1, patch: "@@")),
+            ChangedFileJson("web/package.lock", changes: 5000, patch: "@@"),
+            ChangedFileJson("src/a.cs", changes: 2, patch: "@@ a")
+        ];
+
+        var result = await Fetch();
+
+        Assert.Null(result.SkipReason);
+        Assert.Equal([new ReviewableFile("src/a.cs", "@@ a")], result.Files);
+        Assert.Contains("per_page=100", _gitHub.FilesQuery);
+        Assert.Equal(1, _gitHub.FilePages);
+    }
+
+    [Theory]
+    [InlineData("*.md", "docs/a.md", false)]
+    [InlineData("**/*.md", "docs/a.md", true)]
+    [InlineData("docs/*", "docs/a.md", true)]
+    [InlineData("docs/*", "docs/deep/a.md", false)]
+    [InlineData("Docs/**", "docs/a.md", false)]
+    public async Task Matches_globs_by_folder_and_case(string pattern, string path, bool ignored)
+    {
+        _ignored = [pattern];
+        _gitHub.Files = [ChangedFileJson(path, changes: 1, patch: "@@"), ChangedFileJson("src/a.cs", changes: 1, patch: "@@")];
+
+        var result = await Fetch();
+
+        Assert.Equal(!ignored, result.Files.Any(file => file.Path == path));
+    }
+
+    [Fact]
+    public async Task Skips_when_every_changed_file_is_ignored()
+    {
+        _ignored = ["**/*.lock"];
+        _gitHub.Files = [ChangedFileJson("package.lock", changes: 10, patch: "@@")];
+
+        Assert.Equal(SkipReason.NothingToReview, (await Fetch()).SkipReason);
+    }
+
+    [Fact]
+    public async Task A_full_page_of_files_is_too_many_even_when_most_are_ignored()
+    {
+        _ignored = ["vendor/**"];
+        _gitHub.Files =
+        [
+            .. Enumerable.Range(1, 99).Select(n => ChangedFileJson($"vendor/{n}.js", changes: 1, patch: "@@")),
+            ChangedFileJson("src/a.cs", changes: 1, patch: "@@")
+        ];
+
+        Assert.Equal(SkipReason.TooManyFiles, (await Fetch()).SkipReason);
+    }
+
     private async Task<FetchResult> Fetch() => await Fetch(CancellationToken.None);
 
     private async Task<FetchResult> Fetch(CancellationToken cancellationToken)
@@ -223,7 +281,7 @@ public class FetchPullRequestTests(ApiFixture api) : IAsyncLifetime
         await using var scope = _host.Services.CreateAsyncScope();
 
         return await scope.ServiceProvider.GetRequiredService<PullRequestFetcher>()
-            .Fetch(_review, cancellationToken);
+            .Fetch(_review, _ignored, cancellationToken);
     }
 
     private static object ChangedFileJson(string filename, int changes, string? patch, string status = "modified") =>
@@ -246,6 +304,8 @@ public class FetchPullRequestTests(ApiFixture api) : IAsyncLifetime
         public int TokensIssued { get; private set; }
 
         public int FilePages { get; private set; }
+
+        public string? FilesQuery { get; private set; }
 
         public bool HoldFiles { get; set; }
 
@@ -295,6 +355,7 @@ public class FetchPullRequestTests(ApiFixture api) : IAsyncLifetime
                 }
 
                 FilePages++;
+                FilesQuery = request.RequestUri.Query;
                 var page = request.RequestUri.Query.Split('&', '?')
                     .Where(part => part.StartsWith("page=")).Select(part => int.Parse(part[5..])).SingleOrDefault(1);
                 var response = Respond(HttpStatusCode.OK, Files.Skip((page - 1) * 100).Take(100));

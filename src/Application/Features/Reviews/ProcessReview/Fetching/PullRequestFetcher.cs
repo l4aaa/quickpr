@@ -1,3 +1,4 @@
+using Microsoft.Extensions.FileSystemGlobbing;
 using QuickPR.Domain.Reviews;
 
 namespace QuickPR.Application.Features.Reviews.ProcessReview.Fetching;
@@ -6,8 +7,10 @@ public class PullRequestFetcher(IReviewTargets targets, IPullRequestSource sourc
 {
     public const int MaxFiles = 20;
     public const int MaxChangedLines = 800;
+    public const int MaxListedFiles = 100;
 
-    public async Task<FetchResult> Fetch(Review review, CancellationToken cancellationToken)
+    public async Task<FetchResult> Fetch(
+        Review review, IReadOnlyCollection<string> ignoredPaths, CancellationToken cancellationToken)
     {
         var target = await targets.Get(review.Id, cancellationToken);
 
@@ -17,14 +20,19 @@ public class PullRequestFetcher(IReviewTargets targets, IPullRequestSource sourc
             return FetchResult.Skip(before);
         }
 
-        var files = await source.ListFiles(target, MaxFiles + 1, cancellationToken);
+        var limit = ignoredPaths.Count == 0 ? MaxFiles + 1 : MaxListedFiles;
+        var listed = await source.ListFiles(target, limit, cancellationToken);
 
         if (await FindStaleness(target, review, cancellationToken) is { } after)
         {
             return FetchResult.Skip(after);
         }
 
-        if (files.Count > MaxFiles)
+        var ignored = new Matcher(StringComparison.Ordinal);
+        ignored.AddIncludePatterns(ignoredPaths);
+        ChangedFile[] files = [.. listed.Where(file => !ignored.Match(file.Path).HasMatches)];
+
+        if (files.Length > MaxFiles || listed.Count == MaxListedFiles)
         {
             return FetchResult.Skip(SkipReason.TooManyFiles);
         }

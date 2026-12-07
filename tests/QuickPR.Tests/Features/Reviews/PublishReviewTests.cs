@@ -233,10 +233,22 @@ public class PublishReviewTests(ApiFixture api) : IAsyncLifetime
         return await scope.ServiceProvider.GetRequiredService<IReviewPipeline>().Run(_review, CancellationToken.None);
     }
 
-    private async Task GivenSettings(Strictness strictness, string instructions)
+    [Fact]
+    public async Task Skips_without_calling_the_model_when_the_repository_ignores_every_changed_file()
+    {
+        await GivenSettings(Strictness.Strict, "", ["**/*.py"]);
+
+        Assert.Equal(SkipReason.NothingToReview, await Run());
+
+        Assert.Equal(0, _model.Calls);
+        Assert.Empty(_gitHub.Posted);
+        Assert.Empty(_gitHub.Comments);
+    }
+
+    private async Task GivenSettings(Strictness strictness, string instructions, string[]? ignoredPaths = null)
     {
         var settings = new RepositorySettings(_id);
-        Assert.True(settings.Update(strictness, [], instructions));
+        Assert.True(settings.Update(strictness, ignoredPaths ?? [], instructions));
         await using var scope = api.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<QuickPrDbContext>();
         db.Add(settings);
