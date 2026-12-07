@@ -13,12 +13,15 @@ public static class ProcessReviewRegistration
     public static IServiceCollection AddProcessReview(this IServiceCollection services)
     {
         services.TryAddReviewStore();
+        services.TryAddReviewProgress();
+        services.TryAddSingleton(TimeProvider.System);
         return services.AddScoped<ProcessReviewHandler>();
     }
 
     public static IServiceCollection AddReviewAnalysis(this IServiceCollection services, OllamaOptions options)
     {
         services.TryAddSingleton(TimeProvider.System);
+        services.TryAddReviewProgress();
         return services
             .AddSingleton(options)
             .AddKeyedSingleton<HttpMessageHandler>("Ollama",

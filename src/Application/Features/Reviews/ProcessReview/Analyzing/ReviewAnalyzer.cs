@@ -1,10 +1,11 @@
 using QuickPR.Application.Features.Reviews.ProcessReview.Fetching;
+using QuickPR.Application.Features.Reviews.Shared;
 using QuickPR.Domain.Repositories;
 using QuickPR.Domain.Reviews;
 
 namespace QuickPR.Application.Features.Reviews.ProcessReview.Analyzing;
 
-public class ReviewAnalyzer(ILlmProvider llm, IFindingStore store, TimeProvider time)
+public class ReviewAnalyzer(ILlmProvider llm, IFindingStore store, IReviewProgress progress, TimeProvider time)
 {
     public const int MaxChunks = 25;
     private const int AttemptsPerChunk = 2;
@@ -27,6 +28,8 @@ public class ReviewAnalyzer(ILlmProvider llm, IFindingStore store, TimeProvider 
         var failed = 0;
         var rejected = 0;
         var started = time.GetUtcNow();
+        var planned = Math.Min(chunks.Length, MaxChunks);
+        await Report(review, 0, planned, cancellationToken);
 
         foreach (var chunk in chunks.Take(MaxChunks))
         {
@@ -35,7 +38,9 @@ public class ReviewAnalyzer(ILlmProvider llm, IFindingStore store, TimeProvider 
                 break;
             }
 
-            if (await ReviewChunk(chunk, notes, cancellationToken) is not { } response)
+            var response = await ReviewChunk(chunk, notes, cancellationToken);
+            await Report(review, reviewed + failed + 1, planned, cancellationToken);
+            if (response is null)
             {
                 failed++;
                 continue;
@@ -98,6 +103,9 @@ public class ReviewAnalyzer(ILlmProvider llm, IFindingStore store, TimeProvider 
             return null;
         }
     }
+
+    private Task Report(Review review, int done, int planned, CancellationToken cancellationToken) =>
+        progress.Report(new ReviewProgress(review.Id, ReviewStatus.Running, done, planned), cancellationToken);
 
     private static string Notes(string? customInstructions)
     {

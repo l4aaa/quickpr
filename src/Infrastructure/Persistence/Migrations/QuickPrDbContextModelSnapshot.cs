@@ -16,7 +16,7 @@ partial class QuickPrDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207191558_AddRepositorySettings";
+    public override string LastMigrationId => "20261207193609_AddReviewTimes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -133,6 +133,9 @@ partial class QuickPrDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid");
 
+                b.Property<DateTimeOffset?>("FinishedAt")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<string>("HeadSha")
                     .IsRequired()
                     .HasColumnType("text");
@@ -142,6 +145,9 @@ partial class QuickPrDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("SkipReason")
                     .HasColumnType("text");
+
+                b.Property<DateTimeOffset?>("StartedAt")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("Status")
                     .IsRequired()

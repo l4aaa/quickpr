@@ -24,6 +24,7 @@ public class RequeuePendingReviewsTests(ApiFixture api)
         await DrainQueue();
 
         await using var services = new ServiceCollection()
+            .AddLogging()
             .AddSharedInfrastructure(api.ConnectionString)
             .AddRequeuePendingReviews()
             .BuildServiceProvider();

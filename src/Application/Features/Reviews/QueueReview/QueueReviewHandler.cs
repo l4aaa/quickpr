@@ -3,7 +3,11 @@ using QuickPR.Domain.Reviews;
 
 namespace QuickPR.Application.Features.Reviews.QueueReview;
 
-public class QueueReviewHandler(IQueueReviewStore store, IReviewLock reviewLock, IReviewQueue queue)
+public class QueueReviewHandler(
+    IQueueReviewStore store,
+    IReviewLock reviewLock,
+    IReviewQueue queue,
+    IReviewProgress progress)
 {
     public async Task<QueueReviewResult> Handle(QueueReviewCommand command, CancellationToken cancellationToken)
     {
@@ -32,6 +36,11 @@ public class QueueReviewHandler(IQueueReviewStore store, IReviewLock reviewLock,
         }
 
         await store.CompleteDelivery(command.DeliveryId, review.Id, cancellationToken);
+        if (result == QueueReviewResult.Queued)
+        {
+            await progress.Report(new ReviewProgress(review.Id, ReviewStatus.Queued), cancellationToken);
+        }
+
         return result;
     }
 }
