@@ -6,7 +6,7 @@ namespace QuickPR.Infrastructure.Features.Reviews.ProcessReview;
 
 internal class GitHubPullRequestSource(GitHubInstallations installations) : IPullRequestSource
 {
-    private static readonly ApiOptions AllPages = new() { PageSize = 100 };
+    private const int MaxPageSize = 100;
 
     public Task<PullRequestState> GetState(ReviewTarget target, CancellationToken cancellationToken)
     {
@@ -20,16 +20,19 @@ internal class GitHubPullRequestSource(GitHubInstallations installations) : IPul
         }, cancellationToken);
     }
 
-    public Task<IReadOnlyList<ChangedFile>> ListFiles(ReviewTarget target, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<ChangedFile>> ListFiles(
+        ReviewTarget target, int limit, CancellationToken cancellationToken)
     {
         var (owner, name) = target.Repository();
+        var pageSize = Math.Min(limit, MaxPageSize);
+        var pages = new ApiOptions { PageSize = pageSize, PageCount = (limit + pageSize - 1) / pageSize, StartPage = 1 };
 
         return installations.Execute<IReadOnlyList<ChangedFile>>(target.InstallationId, async client =>
         {
-            var files = await client.PullRequest.Files(owner, name, target.PullRequestNumber, AllPages);
+            var files = await client.PullRequest.Files(owner, name, target.PullRequestNumber, pages);
             return
             [
-                .. files.Select(file => new ChangedFile(
+                .. files.Take(limit).Select(file => new ChangedFile(
                     file.FileName, file.Status == "removed", file.Changes, file.Patch))
             ];
         }, cancellationToken);
