@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { type ComponentType, useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useParams } from 'react-router'
 import { getOrSignedOut } from './api.ts'
 import { SignIn } from './auth/SignIn.tsx'
 import { SignOutButton } from './auth/SignOutButton.tsx'
 import { type Repository, RepositoryList } from './repositories/RepositoryList.tsx'
+import { RepositoryReviews } from './repositories/RepositoryReviews.tsx'
 import { RepositorySettings } from './repositories/RepositorySettings.tsx'
 
 type State =
@@ -27,15 +28,17 @@ async function load(): Promise<State> {
   }
 }
 
-function SettingsPage({ repositories }: { repositories: Repository[] }) {
+function RepositoryPage({
+  repositories,
+  page: Page,
+}: {
+  repositories: Repository[]
+  page: ComponentType<{ repository: Repository }>
+}) {
   const { id } = useParams()
   const repository = repositories.find((candidate) => String(candidate.id) === id)
 
-  return repository ? (
-    <RepositorySettings key={repository.id} repository={repository} />
-  ) : (
-    <Navigate to="/" replace />
-  )
+  return repository ? <Page key={repository.id} repository={repository} /> : <Navigate to="/" replace />
 }
 
 function App() {
@@ -71,8 +74,12 @@ function App() {
             }
           />
           <Route
+            path="/repositories/:id"
+            element={<RepositoryPage repositories={state.repositories} page={RepositoryReviews} />}
+          />
+          <Route
             path="/repositories/:id/settings"
-            element={<SettingsPage repositories={state.repositories} />}
+            element={<RepositoryPage repositories={state.repositories} page={RepositorySettings} />}
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
