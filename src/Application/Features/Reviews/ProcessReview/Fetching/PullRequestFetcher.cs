@@ -17,7 +17,7 @@ public class PullRequestFetcher(IReviewTargets targets, IPullRequestSource sourc
             return FetchResult.Skip(before);
         }
 
-        var files = await source.ListFiles(target, cancellationToken);
+        var files = await source.ListFiles(target, MaxFiles + 1, cancellationToken);
 
         if (await FindStaleness(target, review, cancellationToken) is { } after)
         {
@@ -29,7 +29,7 @@ public class PullRequestFetcher(IReviewTargets targets, IPullRequestSource sourc
             return FetchResult.Skip(SkipReason.TooManyFiles);
         }
 
-        if (files.Sum(file => file.ChangedLines) > MaxChangedLines)
+        if (files.Where(file => !file.IsRemoved).Sum(file => file.ChangedLines) > MaxChangedLines)
         {
             return FetchResult.Skip(SkipReason.TooManyLines);
         }

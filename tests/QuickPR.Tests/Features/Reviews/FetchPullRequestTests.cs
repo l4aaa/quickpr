@@ -168,7 +168,22 @@ public class FetchPullRequestTests(ApiFixture api) : IAsyncLifetime
         var result = await Fetch();
 
         Assert.Equal(expected, result.SkipReason);
-        Assert.Equal((files + 99) / 100, _gitHub.FilePages);
+        Assert.Equal(1, _gitHub.FilePages);
+    }
+
+    [Fact]
+    public async Task Removed_files_do_not_count_toward_the_line_limit()
+    {
+        _gitHub.Files =
+        [
+            ChangedFileJson("old.cs", changes: 1000, patch: "@@", status: "removed"),
+            ChangedFileJson("a.cs", changes: 20, patch: "@@")
+        ];
+
+        var result = await Fetch();
+
+        Assert.Null(result.SkipReason);
+        Assert.Equal([new ReviewableFile("a.cs", "@@")], result.Files);
     }
 
     [Fact]

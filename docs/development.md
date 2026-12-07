@@ -77,7 +77,7 @@ The consumer takes one job at a time from `review.requested` and acknowledges it
 
 ## Fetching pull requests
 
-The worker side signs in as the GitHub App (`GitHub__AppId` and the mounted key) and caches each installation token in Redis until shortly before it expires. A review is marked `Skipped`, with a reason, if the pull request is closed, has a newer commit, is a draft, was opened by a bot, changes more than 20 files or 800 lines, or has no patch to review. The API queues draft and bot pull requests like any other, so the worker can explain the skip. Removed files and files without a patch count toward the limits but are not reviewed.
+The worker side signs in as the GitHub App (`GitHub__AppId` and the mounted key) and caches each installation token in Redis until shortly before it expires. A review is marked `Skipped`, with a reason, if the pull request is closed, has a newer commit, is a draft, was opened by a bot, changes more than 20 files or 800 lines, or has no patch to review. The API queues draft and bot pull requests like any other, so the worker can explain the skip. Removed files count toward the file limit but not the line limit. Files without a patch count toward both but are not reviewed. The worker requests at most 21 files from GitHub, one more than the limit, in a single call.
 
 ## Analyzing changes
 
