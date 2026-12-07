@@ -38,6 +38,11 @@ public class ProcessReviewTests(ApiFixture api) : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
+        foreach (var queue in Queues)
+        {
+            await _channel.QueueDeleteAsync(queue.Name);
+        }
+
         await _channel.DisposeAsync();
         await _connection.DisposeAsync();
     }
@@ -136,6 +141,41 @@ public class ProcessReviewTests(ApiFixture api) : IAsyncLifetime
         Assert.Equal(ReviewStatus.Failed, await Status(reviewId));
         Assert.Equal(0u, await Count(ReviewQueues.Requested));
         Assert.Equal(0u, await Count(ReviewQueues.Retry));
+    }
+
+    [Fact]
+    public async Task A_failed_attempt_that_cannot_be_retried_fails_the_review_without_running_it_again()
+    {
+        await BreakPublishing(ReviewQueues.Retry);
+        var reviewId = await GivenReview(ReviewStatus.Queued);
+        _pipeline.OnRun = _ => throw new InvalidOperationException("transient");
+
+        await using (var worker = await StartWorker())
+        {
+            await Send(reviewId);
+            await Eventually(async () => await Count(ReviewQueues.Dead) == 1);
+        }
+
+        Assert.Equal(1, _pipeline.Runs);
+        Assert.Equal(ReviewStatus.Failed, await Status(reviewId));
+        Assert.Equal(0u, await Count(ReviewQueues.Requested));
+    }
+
+    [Fact]
+    public async Task A_last_attempt_that_cannot_be_dead_lettered_is_not_run_again()
+    {
+        await BreakPublishing(ReviewQueues.Dead);
+        var reviewId = await GivenReview(ReviewStatus.Queued);
+        _pipeline.OnRun = _ => throw new InvalidOperationException("permanent");
+
+        await using (var worker = await StartWorker())
+        {
+            await Send(reviewId);
+            await Eventually(async () => await Status(reviewId) == ReviewStatus.Failed);
+        }
+
+        Assert.Equal(3, _pipeline.Runs);
+        Assert.Equal(0u, await Count(ReviewQueues.Requested));
     }
 
     [Theory]
@@ -264,6 +304,13 @@ public class ProcessReviewTests(ApiFixture api) : IAsyncLifetime
 
     private async Task Send(byte[] body) =>
         await _channel.BasicPublishAsync("", ReviewQueues.Requested.Name, body);
+
+    private async Task BreakPublishing(QueueDefinition queue)
+    {
+        await _channel.QueueDeleteAsync(queue.Name);
+        await _channel.QueueDeclareAsync(queue.Name, durable: true, exclusive: false, autoDelete: false,
+            arguments: new Dictionary<string, object?> { ["x-max-length"] = 1000 });
+    }
 
     private Task<uint> Count(QueueDefinition queue) => _channel.MessageCountAsync(queue.Name);
 
