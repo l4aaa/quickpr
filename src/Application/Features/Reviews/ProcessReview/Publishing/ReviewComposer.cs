@@ -36,7 +36,7 @@ public static class ReviewComposer
         [
             analysis.FailedChunks > 0 ? $"{analysis.FailedChunks} of {parts} parts of the diff could not be reviewed." : null,
             analysis.OmittedChunks > 0 ? $"{analysis.OmittedChunks} of {parts} parts of the diff were not reviewed because of the size and time limits." : null,
-            analysis.RejectedFindings > 0 ? $"{analysis.RejectedFindings} findings were dropped because they did not match a changed line." : null,
+            analysis.RejectedFindings > 0 ? $"{analysis.RejectedFindings} findings were dropped because they were malformed, over the limit of {ModelResponse.MaxFindingsPerChunk} per part, or did not match a changed line." : null,
             repeats > 0 ? $"{repeats} findings were left out because they were already posted on unchanged lines." : null
         ];
         var found = count switch
