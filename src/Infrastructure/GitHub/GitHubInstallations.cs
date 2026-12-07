@@ -14,10 +14,11 @@ internal class GitHubInstallations(
 
     public async Task<T> Execute<T>(long installationId, Func<IGitHubClient, Task<T>> call, CancellationToken cancellationToken)
     {
-        var client = CreateClient(new Credentials(await GetToken(installationId, cancellationToken)));
+        var token = await GetToken(installationId, cancellationToken);
+        using var http = CreateHttp(cancellationToken);
         try
         {
-            return await call(client).WaitAsync(cancellationToken);
+            return await call(CreateClient(new Credentials(token), http));
         }
         catch (AuthorizationException)
         {
@@ -34,8 +35,10 @@ internal class GitHubInstallations(
             return cached;
         }
 
-        var appClient = CreateClient(new Credentials(await appToken.Create(cancellationToken), AuthenticationType.Bearer));
-        var token = await appClient.GitHubApps.CreateInstallationToken(installationId).WaitAsync(cancellationToken);
+        var jwt = await appToken.Create(cancellationToken);
+        using var http = CreateHttp(cancellationToken);
+        var appClient = CreateClient(new Credentials(jwt, AuthenticationType.Bearer), http);
+        var token = await appClient.GitHubApps.CreateInstallationToken(installationId);
 
         var lifetime = token.ExpiresAt - DateTimeOffset.UtcNow - ExpiryMargin;
         if (lifetime > TimeSpan.Zero)
@@ -46,18 +49,29 @@ internal class GitHubInstallations(
         return token.Token;
     }
 
-    private GitHubClient CreateClient(Credentials credentials) =>
+    private HttpClientAdapter CreateHttp(CancellationToken cancellationToken) =>
+        new(() => new CallHandler(gitHub, cancellationToken));
+
+    private static GitHubClient CreateClient(Credentials credentials, IHttpClient http) =>
         new(new Connection(
             new ProductHeaderValue("QuickPR"),
             GitHubClient.GitHubApiUrl,
             new InMemoryCredentialStore(credentials),
-            new HttpClientAdapter(() => new SharedHandler(gitHub)),
+            http,
             new SimpleJsonSerializer()));
 
     private static string CacheKey(long installationId) => $"github-installation-token:{installationId}";
 
-    private sealed class SharedHandler(HttpMessageHandler inner) : DelegatingHandler(inner)
+    private sealed class CallHandler(HttpMessageHandler shared, CancellationToken callCancellation)
+        : DelegatingHandler(shared)
     {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, callCancellation);
+            return await base.SendAsync(request, linked.Token);
+        }
+
         protected override void Dispose(bool disposing)
         {
         }
