@@ -36,6 +36,7 @@ public static class ProcessReviewRegistration
 
     public static IServiceCollection AddReviewPublishing(this IServiceCollection services) =>
         services
+            .AddScoped<IReviewSettings, ReviewSettings>()
             .AddScoped<IPostedFindings, PostedFindings>()
             .AddSingleton<IReviewPoster, GitHubReviewPoster>()
             .AddScoped<IReviewPipeline, ReviewPipeline>();

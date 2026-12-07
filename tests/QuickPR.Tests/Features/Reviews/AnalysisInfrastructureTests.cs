@@ -84,7 +84,7 @@ public class AnalysisInfrastructureTests(ApiFixture api)
     private static async Task Analyze(IHost host, Review review, ReviewableFile[] files)
     {
         await using var scope = host.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<ReviewAnalyzer>().Analyze(review, files, CancellationToken.None);
+        await scope.ServiceProvider.GetRequiredService<ReviewAnalyzer>().Analyze(review, files, new RepositorySettings(1), CancellationToken.None);
     }
 
     private async Task<Review> GivenReview()
