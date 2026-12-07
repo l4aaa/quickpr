@@ -195,6 +195,20 @@ public class FetchPullRequestTests(ApiFixture api) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Cancelling_stops_the_GitHub_request_in_flight()
+    {
+        _gitHub.HoldFiles = true;
+        using var cancel = new CancellationTokenSource();
+
+        var fetching = Fetch(cancel.Token);
+        await _gitHub.FilesRequested.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await cancel.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fetching);
+        await _gitHub.FilesCancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
     public async Task Skips_when_there_is_nothing_to_review()
     {
         _gitHub.Files = [ChangedFileJson("image.png", changes: 0, patch: null)];
@@ -202,12 +216,14 @@ public class FetchPullRequestTests(ApiFixture api) : IAsyncLifetime
         Assert.Equal(SkipReason.NothingToReview, (await Fetch()).SkipReason);
     }
 
-    private async Task<FetchResult> Fetch()
+    private async Task<FetchResult> Fetch() => await Fetch(CancellationToken.None);
+
+    private async Task<FetchResult> Fetch(CancellationToken cancellationToken)
     {
         await using var scope = _host.Services.CreateAsyncScope();
 
         return await scope.ServiceProvider.GetRequiredService<PullRequestFetcher>()
-            .Fetch(_review, CancellationToken.None);
+            .Fetch(_review, cancellationToken);
     }
 
     private static object ChangedFileJson(string filename, int changes, string? patch, string status = "modified") =>
@@ -230,6 +246,12 @@ public class FetchPullRequestTests(ApiFixture api) : IAsyncLifetime
         public int TokensIssued { get; private set; }
 
         public int FilePages { get; private set; }
+
+        public bool HoldFiles { get; set; }
+
+        public TaskCompletionSource FilesRequested { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource FilesCancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public JsonElement? AppClaims { get; private set; }
 
@@ -267,6 +289,11 @@ public class FetchPullRequestTests(ApiFixture api) : IAsyncLifetime
 
             if (path == $"{Api}/repos/owner/repo/pulls/7/files")
             {
+                if (HoldFiles)
+                {
+                    return Hold(cancellationToken);
+                }
+
                 FilePages++;
                 var page = request.RequestUri.Query.Split('&', '?')
                     .Where(part => part.StartsWith("page=")).Select(part => int.Parse(part[5..])).SingleOrDefault(1);
@@ -280,6 +307,21 @@ public class FetchPullRequestTests(ApiFixture api) : IAsyncLifetime
             }
 
             return Respond(HttpStatusCode.NotFound, new { message = "Not Found" });
+        }
+
+        private async Task<HttpResponseMessage> Hold(CancellationToken cancellationToken)
+        {
+            FilesRequested.TrySetResult();
+            try
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+            finally
+            {
+                FilesCancelled.TrySetResult();
+            }
+
+            throw new InvalidOperationException("The held request was released without cancellation");
         }
 
         private bool IsSignedByApp(string jwt)
