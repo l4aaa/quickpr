@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { getOrSignedOut, HttpError, putOrSignedOut } from '../api.ts'
 import type { Repository } from './RepositoryList.tsx'
 
@@ -95,7 +96,7 @@ export function RepositorySettings({ repository }: { repository: Repository }) {
   return (
     <section>
       <p>
-        <a href="#">← Repositories</a>
+        <Link to="/">← Repositories</Link>
       </p>
       <h2>{repository.fullName} settings</h2>
       {status === 'loading' && <p>Loading…</p>}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Navigate, Route, Routes, useParams } from 'react-router'
 import { getOrSignedOut } from './api.ts'
 import { SignIn } from './auth/SignIn.tsx'
 import { SignOutButton } from './auth/SignOutButton.tsx'
@@ -26,28 +27,23 @@ async function load(): Promise<State> {
   }
 }
 
-function useHash() {
-  const [hash, setHash] = useState(location.hash)
+function SettingsPage({ repositories }: { repositories: Repository[] }) {
+  const { id } = useParams()
+  const repository = repositories.find((candidate) => String(candidate.id) === id)
 
-  useEffect(() => {
-    const update = () => setHash(location.hash)
-    addEventListener('hashchange', update)
-    return () => removeEventListener('hashchange', update)
-  }, [])
-
-  return hash
+  return repository ? (
+    <RepositorySettings key={repository.id} repository={repository} />
+  ) : (
+    <Navigate to="/" replace />
+  )
 }
 
 function App() {
   const [state, setState] = useState<State>({ status: 'loading' })
-  const settingsId = Number(/^#\/repositories\/(\d+)\/settings$/.exec(useHash())?.[1])
 
   useEffect(() => {
     load().then(setState)
   }, [])
-
-  const selected =
-    state.status === 'ready' ? state.repositories.find((repository) => repository.id === settingsId) : undefined
 
   return (
     <main>
@@ -63,12 +59,23 @@ function App() {
       {state.status === 'loading' && <p>Loading…</p>}
       {state.status === 'signedOut' && <SignIn />}
       {state.status === 'failed' && <p role="alert">Something went wrong. Reload to try again.</p>}
-      {selected && <RepositorySettings key={selected.id} repository={selected} />}
-      {state.status === 'ready' && !selected && (
-        <section>
-          <h2>Your repositories</h2>
-          <RepositoryList repositories={state.repositories} />
-        </section>
+      {state.status === 'ready' && (
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <section>
+                <h2>Your repositories</h2>
+                <RepositoryList repositories={state.repositories} />
+              </section>
+            }
+          />
+          <Route
+            path="/repositories/:id/settings"
+            element={<SettingsPage repositories={state.repositories} />}
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       )}
     </main>
   )
