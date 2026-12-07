@@ -51,6 +51,7 @@ public class AnalysisInfrastructureTests(ApiFixture api)
         Assert.Equal("test-model", request.GetProperty("model").GetString());
         Assert.False(request.GetProperty("stream").GetBoolean());
         Assert.False(request.GetProperty("think").GetBoolean());
+        Assert.Equal("24h", request.GetProperty("keep_alive").GetString());
         Assert.Equal("object", request.GetProperty("format").GetProperty("type").GetString());
         Assert.Equal(8192, request.GetProperty("options").GetProperty("num_ctx").GetInt32());
         Assert.Equal(1500, request.GetProperty("options").GetProperty("num_predict").GetInt32());

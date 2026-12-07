@@ -12,6 +12,7 @@ internal class OllamaLlmProvider(
 {
     private const int ContextTokens = 8192;
     private const int MaxOutputTokens = 1500;
+    private const string KeepAlive = "24h";
 
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(3);
 
@@ -27,6 +28,7 @@ internal class OllamaLlmProvider(
             model = options.ReviewModel,
             stream = false,
             think = false,
+            keep_alive = KeepAlive,
             format = JsonSerializer.Deserialize<JsonElement>(request.JsonSchema),
             options = new { temperature = 0.2, num_ctx = ContextTokens, num_predict = MaxOutputTokens },
             messages = new[]
