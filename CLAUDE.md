@@ -51,7 +51,7 @@ With compose, the dashboard is on http://localhost:8080 and the RabbitMQ UI on h
 - HTTP uses one controller per use case with a single `Handle` action, named `<UseCase>Controller`, with the full route on the action. They do not use `[ApiController]`, so error responses have empty bodies. Controllers and consumers only translate, call a handler and settle the result. Sign-in, sign-out and the current user are web session concerns with no handler. `/health` stays in `Program.cs`.
 - Each feature registers its own services in `Infrastructure` (`<UseCase>Registration`). Shared setup is `AddSharedInfrastructure` and `AddGitHubApp`.
 - Keep `Infrastructure` classes `internal` so controllers cannot use them directly. Public: registration, options, and `Messaging` (the worker's consumer uses it). Tests have `InternalsVisibleTo`.
-- Queueing moves a review from `Pending` to `Queued` with a conditional update in `QueueReviewStore`, not through the entity, so it cannot overwrite a consumer's progress.
+- Queueing moves a review from `Pending` to `Queued` with a conditional update in `QueueReviewStore` (and in `PendingReviews` when the worker requeues reviews left `Pending` at startup), not through the entity, so it cannot overwrite a consumer's progress.
 - The API only verifies, dedupes, queues and returns 202. Workers do everything slow. GitHub never waits on the LLM.
 - Workers do not host SignalR. They publish progress to RabbitMQ and the API relays it.
 - Consumers ack manually after saving, are idempotent, and drop stale jobs by checking the PR head SHA before posting.

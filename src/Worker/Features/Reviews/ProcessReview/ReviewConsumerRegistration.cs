@@ -1,7 +1,9 @@
 using QuickPR.Infrastructure;
 using QuickPR.Infrastructure.Features.Reviews.FailReview;
 using QuickPR.Infrastructure.Features.Reviews.ProcessReview;
+using QuickPR.Infrastructure.Features.Reviews.RequeuePendingReviews;
 using QuickPR.Infrastructure.GitHub;
+using QuickPR.Worker.Features.Reviews.RequeuePendingReviews;
 
 namespace QuickPR.Worker.Features.Reviews.ProcessReview;
 
@@ -19,7 +21,9 @@ public static class ReviewConsumerRegistration
                 Required(configuration, "Ollama:BaseUrl"), Required(configuration, "Ollama:ReviewModel")))
             .AddPullRequestFetching()
             .AddReviewPublishing()
-            .AddReviewConsumer(RetryPolicy);
+            .AddReviewConsumer(RetryPolicy)
+            .AddRequeuePendingReviews()
+            .AddHostedService<PendingReviewsRequeuer>();
 
     public static IServiceCollection AddReviewConsumer(this IServiceCollection services, ReviewRetryPolicy retryPolicy) =>
         services

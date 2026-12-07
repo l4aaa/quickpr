@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using QuickPR.Application.Features.Reviews.ProcessReview;
 using QuickPR.Worker.Features.Reviews.ProcessReview;
+using QuickPR.Worker.Features.Reviews.RequeuePendingReviews;
 
 namespace QuickPR.Tests;
 
@@ -29,6 +30,8 @@ public class ReviewWorkerTests
             service.ServiceType == typeof(IReviewPipeline) && service.ImplementationType == typeof(ReviewPipeline));
         Assert.Contains(builder.Services, service =>
             service.ServiceType == typeof(IHostedService) && service.ImplementationType == typeof(ReviewJobConsumer));
+        Assert.Contains(builder.Services, service =>
+            service.ServiceType == typeof(IHostedService) && service.ImplementationType == typeof(PendingReviewsRequeuer));
     }
 
     [Theory]
