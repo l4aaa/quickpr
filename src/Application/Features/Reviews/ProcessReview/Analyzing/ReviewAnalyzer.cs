@@ -29,14 +29,16 @@ public class ReviewAnalyzer(ILlmProvider llm, IFindingStore store, TimeProvider 
                 break;
             }
 
-            if (await ReviewChunk(chunk, cancellationToken) is not { } modelFindings)
+            if (await ReviewChunk(chunk, cancellationToken) is not { } response)
             {
                 failed++;
                 continue;
             }
 
             reviewed++;
-            foreach (var modelFinding in modelFindings)
+            var kept = response.Findings.Take(ModelResponse.MaxFindingsPerChunk).ToArray();
+            rejected += response.Malformed + response.Findings.Count - kept.Length;
+            foreach (var modelFinding in kept)
             {
                 if (FindingFilter.Anchor(review.Id, chunk, modelFinding) is { } finding)
                 {
@@ -60,16 +62,16 @@ public class ReviewAnalyzer(ILlmProvider llm, IFindingStore store, TimeProvider 
         return new AnalysisResult(findings, reviewed, failed, chunks.Length - reviewed - failed, rejected);
     }
 
-    private async Task<IReadOnlyList<ModelFinding>?> ReviewChunk(DiffChunk chunk, CancellationToken cancellationToken)
+    private async Task<ParsedResponse?> ReviewChunk(DiffChunk chunk, CancellationToken cancellationToken)
     {
         var request = new LlmRequest(Instructions, $"File: {chunk.Path}\n\n{chunk.Text}", ModelResponse.Schema);
 
         for (var attempt = 1; attempt <= AttemptsPerChunk; attempt++)
         {
             if (await Complete(request, cancellationToken) is { } response
-                && ModelResponse.Parse(response) is { } findings)
+                && ModelResponse.Parse(response) is { } parsed)
             {
-                return [.. findings.Take(ModelResponse.MaxFindingsPerChunk)];
+                return parsed;
             }
         }
 

@@ -43,7 +43,7 @@ public static class ModelResponse
         required = new[] { "findings" }
     });
 
-    public static IReadOnlyList<ModelFinding>? Parse(string response)
+    public static ParsedResponse? Parse(string response)
     {
         try
         {
@@ -55,7 +55,8 @@ public static class ModelResponse
                 return null;
             }
 
-            return [.. findings.EnumerateArray().Select(ParseFinding).OfType<ModelFinding>()];
+            ModelFinding[] valid = [.. findings.EnumerateArray().Select(ParseFinding).OfType<ModelFinding>()];
+            return new ParsedResponse(valid, findings.GetArrayLength() - valid.Length);
         }
         catch (JsonException)
         {
@@ -78,6 +79,8 @@ public static class ModelResponse
     private static string[] Names<T>() where T : struct, Enum =>
         [.. Enum.GetNames<T>().Select(name => name.ToLowerInvariant())];
 }
+
+public record ParsedResponse(IReadOnlyList<ModelFinding> Findings, int Malformed);
 
 public record ModelFinding(
     int Line,

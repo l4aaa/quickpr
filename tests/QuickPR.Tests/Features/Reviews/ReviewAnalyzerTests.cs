@@ -67,9 +67,22 @@ public class ReviewAnalyzerTests
             ]}
             """;
 
-        await Analyze(AddedFile("a.py", "x = 1"));
+        var result = await Analyze(AddedFile("a.py", "x = 1"));
 
         Assert.Equal("valid", Assert.Single(_store.Saved!).Message);
+        Assert.Equal(4, result.RejectedFindings);
+    }
+
+    [Fact]
+    public async Task Counts_findings_past_the_chunk_limit_as_rejected()
+    {
+        var lines = Enumerable.Range(1, 7).ToArray();
+        _model.Respond = _ => Response([.. lines.Select(n => Item(n, $"x = {n}"))]);
+
+        var result = await Analyze(AddedFile("a.py", [.. lines.Select(n => $"x = {n}")]));
+
+        Assert.Equal(ModelResponse.MaxFindingsPerChunk, _store.Saved!.Count);
+        Assert.Equal(2, result.RejectedFindings);
     }
 
     [Fact]
