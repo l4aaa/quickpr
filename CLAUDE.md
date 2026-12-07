@@ -38,7 +38,7 @@ pwsh ./start.ps1
 pwsh ./start.ps1 up --build
 ```
 
-The API applies EF Core migrations at startup. Add one with `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/Infrastructure --output-dir Persistence/Migrations`.
+The API applies EF Core migrations at startup, and the worker waits until none are pending before consuming jobs. Add one with `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/Infrastructure --output-dir Persistence/Migrations`.
 
 With compose, the dashboard is on http://localhost:8080 and the RabbitMQ UI on http://localhost:15672.
 

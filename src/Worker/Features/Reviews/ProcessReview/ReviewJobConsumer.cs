@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using QuickPR.Application.Features.Reviews.FailReview;
 using QuickPR.Application.Features.Reviews.ProcessReview;
+using QuickPR.Infrastructure;
 using QuickPR.Infrastructure.Messaging;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
@@ -15,6 +16,7 @@ public class ReviewJobConsumer(
     ILogger<ReviewJobConsumer> logger) : BackgroundService
 {
     private const string AttemptHeader = "x-attempt";
+    private static readonly TimeSpan MigrationCheckInterval = TimeSpan.FromSeconds(1);
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -23,6 +25,7 @@ public class ReviewJobConsumer(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        await scopes.WaitForMigrations(MigrationCheckInterval, stoppingToken);
         var connection = await rabbitMq.Get(stoppingToken);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: stoppingToken);
         var closed = new TaskCompletionSource<ShutdownEventArgs>(TaskCreationOptions.RunContinuationsAsynchronously);
