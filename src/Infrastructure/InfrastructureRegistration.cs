@@ -23,4 +23,15 @@ public static class InfrastructureRegistration
         await using var scope = services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<QuickPrDbContext>().Database.MigrateAsync();
     }
+
+    public static async Task WaitForMigrations(
+        this IServiceScopeFactory scopes, TimeSpan interval, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<QuickPrDbContext>().Database;
+        while ((await database.GetPendingMigrationsAsync(cancellationToken)).Any())
+        {
+            await Task.Delay(interval, cancellationToken);
+        }
+    }
 }
