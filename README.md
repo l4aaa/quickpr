@@ -13,7 +13,7 @@ ASP.NET Core 11 API, .NET 11 workers, React 19 + Vite, PostgreSQL 19 with pgvect
 - .NET SDK 11
 - Node 26 and npm
 - Docker Desktop (WSL2 backend)
-- Optional: an NVIDIA GPU, or an Intel Arc GPU with [Ollama for Windows](https://ollama.com/download). Without either, Ollama runs on CPU.
+- [Ollama](https://ollama.com/download), installed and running (`winget install Ollama.Ollama`). It uses an NVIDIA GPU, an Intel Arc GPU (see [docs/development.md](docs/development.md)) or the CPU.
 
 ## Getting started
 
@@ -22,7 +22,7 @@ cp .env.example .env
 pwsh ./start.ps1
 ```
 
-`start.ps1` detects the GPU, pulls the images published from `main` (`ghcr.io/l4aaa/quickpr-{api,worker,web}:latest`) and runs `docker compose up` with the matching setup. Arguments replace `up`, for example `pwsh ./start.ps1 up -d` or `pwsh ./start.ps1 down`. To run your own changes, build the images from your checkout with `pwsh ./start.ps1 up --build`; the next start without `--build` pulls the published images again. Plain `docker compose up` always runs Ollama on CPU.
+`start.ps1` checks that Ollama is running, pulls the review and embedding models named in `.env` if Ollama doesn't have them yet, pulls the images published from `main` (`ghcr.io/l4aaa/quickpr-{api,worker,web}:latest`) and runs `docker compose up`. Arguments replace `up`, for example `pwsh ./start.ps1 up -d` or `pwsh ./start.ps1 down`. To run your own changes, build the images from your checkout with `pwsh ./start.ps1 up --build`; the next start without `--build` pulls the published images again. Plain `docker compose up` also works once Ollama is running with both models pulled.
 
 The dashboard is served on http://localhost:8080 and the RabbitMQ management UI on http://localhost:15672.
 
