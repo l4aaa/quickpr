@@ -19,7 +19,10 @@ export function RepositoryList({ repositories }: { repositories: Repository[] })
       {repositories.map((repository) => (
         <li key={repository.id}>
           <a href={repository.url}>{repository.fullName}</a>
-          {repository.isPrivate && <span>Private</span>}
+          <div>
+            {repository.isPrivate && <span>Private</span>}
+            <a href={`#/repositories/${repository.id}/settings`}>Settings</a>
+          </div>
         </li>
       ))}
     </ul>
