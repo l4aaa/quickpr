@@ -1,9 +1,9 @@
 using System.Text.Json;
-using QuickPR.Application.Features.Reviews.QueueReview;
+using QuickPR.Application.Features.Reviews.Shared;
 using QuickPR.Infrastructure.Messaging;
 using RabbitMQ.Client;
 
-namespace QuickPR.Infrastructure.Features.Reviews.QueueReview;
+namespace QuickPR.Infrastructure.Features.Reviews.Shared;
 
 internal class RabbitMqReviewQueue(RabbitMqConnection rabbitMq) : IReviewQueue
 {

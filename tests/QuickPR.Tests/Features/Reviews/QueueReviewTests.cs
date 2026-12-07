@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using QuickPR.Application.Features.Reviews.QueueReview;
+using QuickPR.Application.Features.Reviews.Shared;
 using QuickPR.Domain.Reviews;
 using QuickPR.Infrastructure.Messaging;
 using QuickPR.Infrastructure.Persistence;
