@@ -75,7 +75,7 @@ Deliveries are not queued while the forwarder is stopped. The smee channel page 
 
 ## Review jobs
 
-The consumer takes one job at a time from `review.requested` and acknowledges it after the result is saved. A failed job waits a minute in `review.retry` and returns to `review.requested`, for at most three attempts. After the last attempt, or if the message is malformed, it goes to `review.dead`. To replay a dead job, move it back to `review.requested` in the RabbitMQ UI. If RabbitMQ closes the worker's channel or connection, the worker stops with an error and Compose restarts it (`restart: unless-stopped`); its unacknowledged job is redelivered. When the worker starts, it queues again every review still `Pending`, such as one whose webhook failed while RabbitMQ was down.
+The consumer takes one job at a time from `review.requested` and acknowledges it after the result is saved. A failed job waits a minute in `review.retry` and returns to `review.requested`, for at most three attempts. After the last attempt, or if the message is malformed, it goes to `review.dead`. If the worker cannot publish the job to `review.retry`, it fails the review right away instead of running it again; if it cannot publish to `review.dead`, it logs the job and drops it. To replay a dead job, move it back to `review.requested` in the RabbitMQ UI. If RabbitMQ closes the worker's channel or connection, the worker stops with an error and Compose restarts it (`restart: unless-stopped`); its unacknowledged job is redelivered. When the worker starts, it queues again every review still `Pending`, such as one whose webhook failed while RabbitMQ was down.
 
 ## Fetching pull requests
 

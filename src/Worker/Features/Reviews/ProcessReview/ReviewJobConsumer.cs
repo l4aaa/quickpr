@@ -70,7 +70,7 @@ public class ReviewJobConsumer(
         if (Parse(body) is not { } command)
         {
             logger.LogError("Dead-lettering a malformed review job");
-            await Publish(ReviewQueues.Dead, body, attempt, expiration: null, cancellationToken);
+            await TryPublish(ReviewQueues.Dead, body, attempt, expiration: null, cancellationToken);
             return;
         }
 
@@ -84,16 +84,31 @@ public class ReviewJobConsumer(
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(exception, "Review {ReviewId} failed on attempt {Attempt}", command.ReviewId, attempt);
-            if (attempt < retryPolicy.MaxAttempts)
+            if (attempt < retryPolicy.MaxAttempts
+                && await TryPublish(ReviewQueues.Retry, body, attempt + 1, retryPolicy.Delay, cancellationToken))
             {
-                await Publish(ReviewQueues.Retry, body, attempt + 1, retryPolicy.Delay, cancellationToken);
                 return;
             }
 
             await using var scope = scopes.CreateAsyncScope();
             await scope.ServiceProvider.GetRequiredService<FailReviewHandler>()
                 .Handle(new FailReviewCommand(command.ReviewId), cancellationToken);
-            await Publish(ReviewQueues.Dead, body, attempt, expiration: null, cancellationToken);
+            await TryPublish(ReviewQueues.Dead, body, attempt, expiration: null, cancellationToken);
+        }
+    }
+
+    private async Task<bool> TryPublish(
+        QueueDefinition queue, byte[] body, int attempt, TimeSpan? expiration, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Publish(queue, body, attempt, expiration, cancellationToken);
+            return true;
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError(exception, "Could not publish a review job to {Queue}", queue.Name);
+            return false;
         }
     }
 
