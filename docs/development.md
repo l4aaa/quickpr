@@ -38,6 +38,8 @@ Copy `.env.example` to `.env`. `.env` is gitignored and must never be committed.
 - On a chunk of about 2,100 tokens without a findings limit, a GPU run hit a 1,500-token output cap and returned truncated JSON. With at most five findings, two GPU runs returned valid JSON in 25 to 30 seconds. A CPU test without an output cap or findings limit did not finish in 10 minutes.
 - Some findings were wrong. Review quality is not a goal, but M1 must limit both output length and the number of findings, and validate the JSON.
 
+The worker logs each Ollama answer's `done_reason` and its prompt and output token counts. An answer cut off at the 1,500-token output limit (`done_reason: length`) is retried and then counted as a part of the diff that could not be reviewed, which the review summary states.
+
 ## Registering the GitHub App
 
 GitHub, Settings, Developer settings, GitHub Apps, New GitHub App.

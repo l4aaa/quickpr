@@ -98,6 +98,7 @@ public class ReviewAnalyzer(ILlmProvider llm, IFindingStore store, IReviewProgre
             return await llm.CompleteJson(request, cancellationToken);
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException
+                                              or TruncatedModelResponseException
                                           && !cancellationToken.IsCancellationRequested)
         {
             return null;

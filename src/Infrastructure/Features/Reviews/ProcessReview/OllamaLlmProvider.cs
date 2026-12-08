@@ -2,17 +2,20 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using QuickPR.Application.Features.Reviews.ProcessReview.Analyzing;
 
 namespace QuickPR.Infrastructure.Features.Reviews.ProcessReview;
 
 internal class OllamaLlmProvider(
     [FromKeyedServices("Ollama")] HttpMessageHandler ollama,
-    OllamaOptions options) : ILlmProvider
+    OllamaOptions options,
+    ILogger<OllamaLlmProvider> logger) : ILlmProvider
 {
     private const int ContextTokens = 8192;
     private const int MaxOutputTokens = 1500;
     private const string KeepAlive = "24h";
+    private const string OutputLimitReached = "length";
 
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(3);
 
@@ -39,11 +42,24 @@ internal class OllamaLlmProvider(
         }, cancellationToken);
         response.EnsureSuccessStatusCode();
 
-        var completion = await response.Content.ReadFromJsonAsync<Completion>(cancellationToken);
-        return completion!.Message.Content;
+        var completion = (await response.Content.ReadFromJsonAsync<Completion>(cancellationToken))!;
+        logger.LogInformation(
+            "Ollama answered with {DoneReason} after {PromptTokens} prompt and {OutputTokens} output tokens",
+            completion.DoneReason, completion.PromptTokens, completion.OutputTokens);
+
+        if (completion.DoneReason == OutputLimitReached)
+        {
+            throw new TruncatedModelResponseException();
+        }
+
+        return completion.Message.Content;
     }
 
-    private record Completion([property: JsonPropertyName("message")] CompletionMessage Message);
+    private record Completion(
+        [property: JsonPropertyName("message")] CompletionMessage Message,
+        [property: JsonPropertyName("done_reason")] string? DoneReason,
+        [property: JsonPropertyName("prompt_eval_count")] int? PromptTokens,
+        [property: JsonPropertyName("eval_count")] int? OutputTokens);
 
     private record CompletionMessage([property: JsonPropertyName("content")] string Content);
 }

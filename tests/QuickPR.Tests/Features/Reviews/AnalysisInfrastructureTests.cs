@@ -70,6 +70,18 @@ public class AnalysisInfrastructureTests(ApiFixture api)
             () => Analyze(host, review, [new("a.py", "@@ -0,0 +1 @@\n+x")]));
     }
 
+    [Fact]
+    public async Task An_answer_cut_off_at_the_output_limit_is_not_used()
+    {
+        _ollama.Content = Finding("cut off");
+        _ollama.DoneReason = "length";
+        using var host = CreateHost();
+        var review = await GivenReview();
+
+        await Assert.ThrowsAsync<InvalidModelResponseException>(
+            () => Analyze(host, review, [new("a.py", "@@ -0,0 +1 @@\n+x = 1 / 0")]));
+    }
+
     private IHost CreateHost()
     {
         var builder = Host.CreateApplicationBuilder();
@@ -113,6 +125,8 @@ public class AnalysisInfrastructureTests(ApiFixture api)
 
         public string Content { get; set; } = """{"findings":[]}""";
 
+        public string DoneReason { get; set; } = "stop";
+
         public string? Url { get; private set; }
 
         public JsonElement? Request { get; private set; }
@@ -126,7 +140,7 @@ public class AnalysisInfrastructureTests(ApiFixture api)
             return new HttpResponseMessage(Status)
             {
                 Content = new StringContent(
-                    JsonSerializer.Serialize(new { message = new { role = "assistant", content = Content }, done = true }),
+                    JsonSerializer.Serialize(new { message = new { role = "assistant", content = Content }, done = true, done_reason = DoneReason, prompt_eval_count = 100, eval_count = 20 }),
                     Encoding.UTF8, "application/json")
             };
         }
