@@ -13,26 +13,29 @@ internal class GitHubInstalledRepositories([FromKeyedServices("GitHub")] HttpMes
 {
     private const int PageSize = 100;
 
-    public async Task<IReadOnlyList<InstalledRepository>> List(
+    public async Task<IReadOnlyList<Installation>> List(
         string userAccessToken, CancellationToken cancellationToken)
     {
         using var client = GitHubUserClient.Create(gitHub, userAccessToken);
 
-        var installations = await GetAllPages<InstallationsPage, Installation>(
+        var installations = await GetAllPages<InstallationsPage, InstallationData>(
             client, "user/installations", page => page.Installations, cancellationToken);
 
-        List<InstalledRepository> repositories = [];
+        List<Installation> result = [];
         foreach (var installation in installations)
         {
             var installed = await GetAllPages<RepositoriesPage, RepositoryData>(
                 client, $"user/installations/{installation.Id}/repositories", page => page.Repositories,
                 cancellationToken);
-            repositories.AddRange(installed.Select(repository => new InstalledRepository(
-                repository.Id, repository.FullName, repository.IsPrivate, repository.HtmlUrl,
-                repository.Permissions.Admin)));
+            result.Add(new Installation(installation.Id, installation.Account.Login, installation.HtmlUrl,
+            [
+                .. installed.Select(repository => new InstalledRepository(
+                    repository.Id, repository.FullName, repository.IsPrivate, repository.HtmlUrl,
+                    repository.Permissions.Admin))
+            ]));
         }
 
-        return repositories;
+        return result;
     }
 
     private static async Task<List<TItem>> GetAllPages<TPage, TItem>(
@@ -58,9 +61,11 @@ internal class GitHubInstalledRepositories([FromKeyedServices("GitHub")] HttpMes
         }
     }
 
-    private record InstallationsPage(IReadOnlyList<Installation> Installations);
+    private record InstallationsPage(IReadOnlyList<InstallationData> Installations);
 
-    private record Installation(long Id);
+    private record InstallationData(long Id, Account Account, string HtmlUrl);
+
+    private record Account(string Login);
 
     private record RepositoriesPage(IReadOnlyList<RepositoryData> Repositories);
 
