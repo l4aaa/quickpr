@@ -110,14 +110,15 @@ a {
   justify-items: start;
 }
 
-.settings label {
+.settings label,
+.settings .field {
   display: grid;
   gap: 0.4rem;
   width: 100%;
   font-weight: 600;
 }
 
-.settings select,
+.settings .select,
 .settings textarea {
   font: inherit;
   font-weight: normal;
@@ -128,8 +129,38 @@ a {
   background: transparent;
 }
 
-.settings select {
+.settings .select {
   justify-self: start;
+  display: inline-flex;
+  gap: 1.5rem;
+  justify-content: space-between;
+  min-width: 18rem;
+  cursor: pointer;
+}
+
+.select-popup {
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--text);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.15);
+  min-width: var(--anchor-width);
+  outline: none;
+}
+
+.select-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 4px;
+  cursor: pointer;
+  outline: none;
+}
+
+.select-item[data-highlighted] {
+  background: color-mix(in srgb, var(--link) 12%, transparent);
 }
 
 .settings small {

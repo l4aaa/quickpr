@@ -1,5 +1,6 @@
-import { type ComponentType, useCallback, useEffect, useState } from 'react'
+import { type ComponentType, useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useParams } from 'react-router'
+import { toast } from 'sonner'
 import { getOrSignedOut } from './api.ts'
 import { SignIn } from './auth/SignIn.tsx'
 import { SignOutButton } from './auth/SignOutButton.tsx'
@@ -13,7 +14,7 @@ type State =
   | { status: 'loading' }
   | { status: 'signedOut' }
   | { status: 'failed'; login?: string }
-  | { status: 'ready'; login: string; installations: Installation[]; added: Set<number>; updated: boolean }
+  | { status: 'ready'; login: string; installations: Installation[]; added: Set<number> }
 
 async function load(): Promise<State> {
   let login: string | undefined
@@ -25,7 +26,7 @@ async function load(): Promise<State> {
     login = user.login
     const installations = await getOrSignedOut<Installation[]>('/api/repositories')
     return installations
-      ? { status: 'ready', login, installations, added: new Set(), updated: false }
+      ? { status: 'ready', login, installations, added: new Set() }
       : { status: 'signedOut' }
   } catch {
     return { status: 'failed', login }
@@ -51,10 +52,15 @@ function RepositoryPage({
 
 function App() {
   const [state, setState] = useState<State>({ status: 'loading' })
+  const shown = useRef<Installation[] | null>(null)
 
   useEffect(() => {
     load().then(setState)
   }, [])
+
+  useEffect(() => {
+    shown.current = state.status === 'ready' ? state.installations : null
+  }, [state])
 
   const reload = useCallback(async (announce: boolean) => {
     let installations: Installation[] | null
@@ -63,24 +69,25 @@ function App() {
     } catch {
       return
     }
-    setState((current) => {
-      if (current.status !== 'ready') {
-        return current
-      }
-      if (!installations) {
-        return { status: 'signedOut' }
-      }
-      const before = new Set(repositoriesOf(current.installations).map((repository) => repository.id))
-      const after = repositoriesOf(installations).map((repository) => repository.id)
-      const added = new Set(after.filter((id) => !before.has(id)))
-      const changed = added.size > 0 || after.length !== before.size
-      return {
-        ...current,
-        installations,
-        added: changed ? added : current.added,
-        updated: current.updated || announce || changed,
-      }
-    })
+    if (!shown.current) {
+      return
+    }
+    if (!installations) {
+      setState({ status: 'signedOut' })
+      return
+    }
+    const before = new Set(repositoriesOf(shown.current).map((repository) => repository.id))
+    const after = repositoriesOf(installations).map((repository) => repository.id)
+    const added = new Set(after.filter((id) => !before.has(id)))
+    const changed = added.size > 0 || after.length !== before.size
+    if (announce || changed) {
+      toast.success('Repository access updated')
+    }
+    setState((current) =>
+      current.status === 'ready'
+        ? { ...current, installations, added: changed ? added : current.added }
+        : current,
+    )
   }, [])
 
   useEffect(() => {
@@ -119,7 +126,6 @@ function App() {
                   <h2>Your repositories</h2>
                   <AddRepositoriesButton />
                 </div>
-                {state.updated && <p role="status">Repository access updated.</p>}
                 <RepositoryList installations={state.installations} added={state.added} />
               </section>
             }

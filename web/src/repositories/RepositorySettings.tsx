@@ -1,5 +1,7 @@
+import { Select } from '@base-ui/react/select'
 import { type FormEvent, useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { toast } from 'sonner'
 import { getOrSignedOut, HttpError, putOrSignedOut } from '../api.ts'
 import type { Repository } from './RepositoryList.tsx'
 
@@ -13,7 +15,7 @@ type Settings = {
 
 type Form = { strictness: Strictness; ignoredPaths: string; customInstructions: string }
 
-type Status = 'loading' | 'ready' | 'saving' | 'saved' | 'forbidden' | 'invalid' | 'failed'
+type Status = 'loading' | 'ready' | 'saving' | 'forbidden' | 'invalid' | 'failed'
 
 const strictnessOptions: { value: Strictness; label: string }[] = [
   { value: 'relaxed', label: 'Relaxed: high severity only' },
@@ -22,7 +24,6 @@ const strictnessOptions: { value: Strictness; label: string }[] = [
 ]
 
 const messages: Partial<Record<Status, string>> = {
-  saved: 'Saved. The next review uses these settings.',
   forbidden: 'You need admin rights on this repository to change its settings.',
   invalid: 'Check the limits: at most 50 paths of 200 characters, and 2,000 characters of instructions.',
   failed: 'Something went wrong. Try again.',
@@ -68,7 +69,6 @@ export function RepositorySettings({ repository }: { repository: Repository }) {
 
   function change(update: Partial<Form>) {
     setForm((current) => current && { ...current, ...update })
-    setStatus('ready')
   }
 
   async function save(event: FormEvent) {
@@ -87,10 +87,11 @@ export function RepositorySettings({ repository }: { repository: Repository }) {
         location.reload()
         return
       }
-      setStatus('saved')
+      toast.success('Settings saved', { description: 'The next review uses them.' })
     } catch (error) {
-      setStatus(statusOf(error))
+      toast.error(messages[statusOf(error)])
     }
+    setStatus('ready')
   }
 
   return (
@@ -102,19 +103,31 @@ export function RepositorySettings({ repository }: { repository: Repository }) {
       {status === 'loading' && <p>Loading…</p>}
       {form && (
         <form className="settings" onSubmit={save}>
-          <label>
-            Strictness
-            <select
-              value={form.strictness}
-              onChange={(event) => change({ strictness: event.target.value as Strictness })}
-            >
-              {strictnessOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select.Root
+            items={strictnessOptions}
+            value={form.strictness}
+            onValueChange={(strictness) => strictness && change({ strictness })}
+          >
+            <div className="field">
+              <Select.Label>Strictness</Select.Label>
+              <Select.Trigger className="select">
+                <Select.Value />
+                <Select.Icon aria-hidden>▾</Select.Icon>
+              </Select.Trigger>
+            </div>
+            <Select.Portal>
+              <Select.Positioner sideOffset={4} alignItemWithTrigger={false}>
+                <Select.Popup className="select-popup">
+                  {strictnessOptions.map((option) => (
+                    <Select.Item key={option.value} value={option.value} className="select-item">
+                      <Select.ItemText>{option.label}</Select.ItemText>
+                      <Select.ItemIndicator aria-hidden>✓</Select.ItemIndicator>
+                    </Select.Item>
+                  ))}
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
           <label>
             Ignored paths
             <textarea
@@ -147,9 +160,7 @@ export function RepositorySettings({ repository }: { repository: Repository }) {
           </button>
         </form>
       )}
-      {messages[status] && (
-        <p role={status === 'saved' ? 'status' : 'alert'}>{messages[status]}</p>
-      )}
+      {!form && messages[status] && <p role="alert">{messages[status]}</p>}
     </section>
   )
 }
