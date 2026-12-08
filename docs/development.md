@@ -62,13 +62,9 @@ GitHub can only reach a public URL, so smee.io forwards deliveries to localhost.
 
 1. Open https://smee.io and start a new channel. The URL is permanent. Put it in `.env` as `SMEE_URL`. Anyone with the URL can read its payloads, so use a test repository and do not commit it.
 2. Use the same URL as the GitHub App's webhook URL.
-3. While testing, run the forwarder. With the compose stack, target port 8080:
+3. Start the stack. Its `smee` service forwards the channel to the API, so it runs whenever the stack does. Without `SMEE_URL` it logs that webhooks are not forwarded and exits. Check it with `pwsh ./start.ps1 logs smee`, which shows `Connected` once it is forwarding.
 
-```sh
-npx smee-client --url <your channel URL> --target http://localhost:8080/webhooks/github
-```
-
-Deliveries are not queued while the forwarder is stopped. The smee channel page shows recent deliveries and can replay them.
+While the stack is up, anything posted to the channel reaches the API, which only acts on deliveries signed with `GITHUB_WEBHOOK_SECRET`. Deliveries are not queued while the stack is down. The smee channel page and the Advanced tab of the GitHub App's settings show recent deliveries and can replay them.
 
 ## Not wired yet
 

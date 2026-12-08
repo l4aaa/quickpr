@@ -73,4 +73,4 @@ With compose, the dashboard is on http://localhost:8080 and the RabbitMQ UI on h
 
 ## Local webhooks
 
-GitHub reaches the machine through a smee.io channel (see `docs/development.md`). Compose mounts the private key read-only at `/run/secrets/github-app-key` in `api` and `worker`. `GitHubAppToken` reads it. Installation tokens are cached in Redis.
+GitHub reaches the machine through a smee.io channel (see `docs/development.md`), forwarded to the API by the compose `smee` service. Compose mounts the private key read-only at `/run/secrets/github-app-key` in `api` and `worker`. `GitHubAppToken` reads it. Installation tokens are cached in Redis.
