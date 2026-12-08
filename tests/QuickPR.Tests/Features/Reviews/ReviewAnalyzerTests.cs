@@ -1,6 +1,7 @@
 using System.Text.Json;
 using QuickPR.Application.Features.Reviews.ProcessReview.Analyzing;
 using QuickPR.Application.Features.Reviews.ProcessReview.Fetching;
+using QuickPR.Application.Features.Reviews.Shared;
 using QuickPR.Domain.Repositories;
 using QuickPR.Domain.Reviews;
 
@@ -12,6 +13,7 @@ public class ReviewAnalyzerTests
     private readonly FakeModel _model = new();
     private readonly FakeFindingStore _store = new();
     private readonly ManualClock _clock = new();
+    private readonly FakeProgress _progress = new();
 
     [Fact]
     public async Task Saves_a_finding_that_points_at_an_added_line()
@@ -170,7 +172,7 @@ public class ReviewAnalyzerTests
         _model.Respond = _ => throw new TaskCanceledException("Cancelled", null, cancelled.Token);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new ReviewAnalyzer(_model, _store, _clock).Analyze(_review, [AddedFile("a", "x")], Settings(), cancelled.Token));
+            new ReviewAnalyzer(_model, _store, _progress, _clock).Analyze(_review, [AddedFile("a", "x")], Settings(), cancelled.Token));
 
         Assert.Single(_model.Requests);
     }
@@ -258,10 +260,25 @@ public class ReviewAnalyzerTests
             request.Input);
     }
 
+    [Fact]
+    public async Task Reports_progress_after_each_planned_chunk()
+    {
+        _model.Respond = request => request.Input.StartsWith("File: bad") ? "[]" : Response(Item(1, "x = 1"));
+        ReviewableFile[] files =
+            [AddedFile("bad", "y"), .. Enumerable.Range(1, ReviewAnalyzer.MaxChunks + 4).Select(n => AddedFile($"{n}", "x = 1"))];
+
+        await Analyze(files);
+
+        var total = ReviewAnalyzer.MaxChunks;
+        Assert.Equal(
+            Enumerable.Range(0, total + 1).Select(done => new ReviewProgress(_review.Id, ReviewStatus.Running, done, total)),
+            _progress.Reports);
+    }
+
     private RepositorySettings _settings = Settings(Strictness.Strict);
 
     private Task<AnalysisResult> Analyze(params ReviewableFile[] files) =>
-        new ReviewAnalyzer(_model, _store, _clock).Analyze(_review, files, _settings, CancellationToken.None);
+        new ReviewAnalyzer(_model, _store, _progress, _clock).Analyze(_review, files, _settings, CancellationToken.None);
 
     private static RepositorySettings Settings(Strictness strictness = Strictness.Strict, string? instructions = null)
     {
@@ -288,6 +305,17 @@ public class ReviewAnalyzerTests
         {
             Requests.Add(request);
             return Task.FromResult(Respond(request));
+        }
+    }
+
+    private sealed class FakeProgress : IReviewProgress
+    {
+        public List<ReviewProgress> Reports { get; } = [];
+
+        public Task Report(ReviewProgress progress, CancellationToken cancellationToken)
+        {
+            Reports.Add(progress);
+            return Task.CompletedTask;
         }
     }
 

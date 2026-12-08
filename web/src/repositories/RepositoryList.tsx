@@ -23,6 +23,7 @@ export function RepositoryList({ repositories }: { repositories: Repository[] })
           <a href={repository.url}>{repository.fullName}</a>
           <div>
             {repository.isPrivate && <span>Private</span>}
+            <Link to={`/repositories/${repository.id}`}>Reviews</Link>
             <Link to={`/repositories/${repository.id}/settings`}>Settings</Link>
           </div>
         </li>

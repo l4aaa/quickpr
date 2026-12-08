@@ -69,6 +69,40 @@ public class ProcessReviewTests(ApiFixture api) : IAsyncLifetime
         await AssertQueuesEmpty();
     }
 
+    [Theory]
+    [InlineData(null, "completed")]
+    [InlineData(SkipReason.Draft, "skipped")]
+    public async Task Publishes_progress_and_records_when_the_review_ran(SkipReason? outcome, string finalStatus)
+    {
+        var reviewId = await GivenReview(ReviewStatus.Queued);
+        _pipeline.Outcome = outcome;
+        await ReviewProgressExchange.Declare(_channel, CancellationToken.None);
+        var progressQueue = (await _channel.QueueDeclareAsync(exclusive: true)).QueueName;
+        await _channel.QueueBindAsync(progressQueue, ReviewProgressExchange.Name, "");
+
+        await using (var worker = await StartWorker())
+        {
+            await Send(reviewId);
+            await Eventually(async () => await _channel.MessageCountAsync(progressQueue) == 2);
+        }
+
+        var repositoryId = await RepositoryOf(reviewId);
+        foreach (var status in new[] { "running", finalStatus })
+        {
+            using var message = JsonDocument.Parse((await _channel.BasicGetAsync(progressQueue, autoAck: true))!.Body);
+            Assert.Equal((reviewId, repositoryId, status),
+                (message.RootElement.GetProperty("reviewId").GetGuid(),
+                    message.RootElement.GetProperty("repositoryId").GetInt64(),
+                    message.RootElement.GetProperty("status").GetString()));
+        }
+
+        await using var scope = api.Services.CreateAsyncScope();
+        var review = await scope.ServiceProvider.GetRequiredService<QuickPrDbContext>().Reviews.AsNoTracking()
+            .SingleAsync(r => r.Id == reviewId);
+        Assert.NotNull(review.StartedAt);
+        Assert.True(review.FinishedAt >= review.StartedAt);
+    }
+
     [Fact]
     public async Task A_duplicate_job_does_not_run_a_completed_review_again()
     {
@@ -290,6 +324,17 @@ public class ProcessReviewTests(ApiFixture api) : IAsyncLifetime
         await db.SaveChangesAsync();
 
         return review.Id;
+    }
+
+    private async Task<long> RepositoryOf(Guid reviewId)
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<QuickPrDbContext>();
+
+        return await (from review in db.Reviews
+            join pullRequest in db.PullRequests on review.PullRequestId equals pullRequest.Id
+            where review.Id == reviewId
+            select pullRequest.RepositoryId).SingleAsync();
     }
 
     private async Task<ReviewStatus> Status(Guid reviewId)

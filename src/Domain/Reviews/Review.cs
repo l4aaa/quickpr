@@ -12,18 +12,33 @@ public class Review(Guid id, long pullRequestId, string headSha)
 
     public SkipReason? SkipReason { get; private set; }
 
+    public DateTimeOffset? StartedAt { get; private set; }
+
+    public DateTimeOffset? FinishedAt { get; private set; }
+
     public bool IsFinished => Status is ReviewStatus.Completed or ReviewStatus.Skipped;
 
-    public void Start() => MoveTo(ReviewStatus.Running);
-
-    public void Complete() => MoveTo(ReviewStatus.Completed);
-
-    public void Fail() => MoveTo(ReviewStatus.Failed);
-
-    public void Skip(SkipReason reason)
+    public void Start(DateTimeOffset at)
     {
-        MoveTo(ReviewStatus.Skipped);
+        MoveTo(ReviewStatus.Running);
+        StartedAt = at;
+        FinishedAt = null;
+    }
+
+    public void Complete(DateTimeOffset at) => Finish(ReviewStatus.Completed, at);
+
+    public void Fail(DateTimeOffset at) => Finish(ReviewStatus.Failed, at);
+
+    public void Skip(SkipReason reason, DateTimeOffset at)
+    {
+        Finish(ReviewStatus.Skipped, at);
         SkipReason = reason;
+    }
+
+    private void Finish(ReviewStatus status, DateTimeOffset at)
+    {
+        MoveTo(status);
+        FinishedAt = at;
     }
 
     private void MoveTo(ReviewStatus status) =>

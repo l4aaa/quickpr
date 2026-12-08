@@ -14,13 +14,18 @@ public class FakeGitHub : HttpMessageHandler
 
     public Dictionary<string, (HttpStatusCode Status, string Json)> ApiResponses { get; } = [];
 
-    public HttpClient CreateClient(ApiFixture api, string baseAddress = "https://localhost") =>
+    public WebApplicationFactory<Program> CreateFactory(ApiFixture api) =>
         api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            {
-                services.PostConfigure<OAuthOptions>("GitHub", options => options.Backchannel = new HttpClient(this));
-                services.AddKeyedSingleton<HttpMessageHandler>("GitHub", this);
-            }))
-            .CreateClient(new WebApplicationFactoryClientOptions
+        {
+            services.PostConfigure<OAuthOptions>("GitHub", options => options.Backchannel = new HttpClient(this));
+            services.AddKeyedSingleton<HttpMessageHandler>("GitHub", this);
+        }));
+
+    public HttpClient CreateClient(ApiFixture api, string baseAddress = "https://localhost") =>
+        CreateClient(CreateFactory(api), baseAddress);
+
+    public static HttpClient CreateClient(WebApplicationFactory<Program> factory, string baseAddress = "https://localhost") =>
+        factory.CreateClient(new WebApplicationFactoryClientOptions
             {
                 BaseAddress = new Uri(baseAddress),
                 AllowAutoRedirect = false

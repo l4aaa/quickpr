@@ -9,6 +9,7 @@ public static class RequeuePendingReviewsRegistration
     public static IServiceCollection AddRequeuePendingReviews(this IServiceCollection services)
     {
         services.TryAddReviewQueue();
+        services.TryAddReviewProgress();
         return services
             .AddScoped<IPendingReviews, PendingReviews>()
             .AddScoped<RequeuePendingReviewsHandler>();

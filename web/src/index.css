@@ -121,3 +121,52 @@ a {
 .settings .button {
   margin: 0;
 }
+
+.links {
+  display: flex;
+  gap: 1rem;
+}
+
+.title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.connection {
+  color: var(--muted);
+}
+
+.connection.live::before {
+  content: '● ';
+  color: #1a7f37;
+}
+
+.reviews {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.reviews th,
+.reviews td {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.reviews th {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.status.failed {
+  color: #cf222e;
+}
+
+.status.running,
+.status.queued {
+  color: var(--link);
+}

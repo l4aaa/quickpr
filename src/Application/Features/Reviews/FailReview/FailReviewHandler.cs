@@ -1,8 +1,9 @@
 using QuickPR.Application.Features.Reviews.Shared;
+using QuickPR.Domain.Reviews;
 
 namespace QuickPR.Application.Features.Reviews.FailReview;
 
-public class FailReviewHandler(IReviewStore store)
+public class FailReviewHandler(IReviewStore store, IReviewProgress progress, TimeProvider time)
 {
     public async Task Handle(FailReviewCommand command, CancellationToken cancellationToken)
     {
@@ -12,7 +13,8 @@ public class FailReviewHandler(IReviewStore store)
             return;
         }
 
-        review.Fail();
+        review.Fail(time.GetUtcNow());
         await store.Save(cancellationToken);
+        await progress.Report(new ReviewProgress(review.Id, ReviewStatus.Failed), cancellationToken);
     }
 }

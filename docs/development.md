@@ -115,6 +115,15 @@ Each repository in the dashboard has a Settings page (FR-9), backed by `GET` and
 
 Settings are read when a review runs, so a change applies to the next commit, not to a review in progress.
 
+## Live progress
+
+Each repository's page in the dashboard (`/repositories/{id}`) lists its 50 newest reviews from `GET /api/repositories/{id}/reviews` and updates them live (FR-11).
+
+- The API, the worker and the startup requeue publish every status change (queued, running with parts done out of planned, completed, skipped, failed) to the `review.progress` fanout exchange, with the review's repository. Events are best effort: not persisted or confirmed, and a failed publish is only logged.
+- The API reads the exchange on its own exclusive queue and relays each event to the SignalR group of its repository on `/hubs/reviews`. The worker never hosts SignalR.
+- The dashboard joins a group by calling `Watch(repositoryId)`, which checks admin rights with the user's GitHub token, like the settings API. Events for other repositories never reach the user. Admin rights are checked when a connection starts watching, so a user who loses them keeps receiving events until they reconnect.
+- After connecting or reconnecting, the page reloads the list, so events missed while offline only delay an update.
+
 ## Sign-in
 
 Open http://localhost:8080 and sign in. The dashboard lists the repositories where the app is installed and you are an admin. The API does not start without `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
