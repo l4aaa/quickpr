@@ -48,6 +48,20 @@ services:
     depends_on:
       - api
 
+  smee:
+    image: node:26-alpine
+    restart: on-failure
+    environment:
+      SMEE_URL: ${SMEE_URL}
+    command:
+      - sh
+      - -c
+      - |
+        if [ -z "$$SMEE_URL" ]; then echo "SMEE_URL is not set, so webhooks are not forwarded"; exit 0; fi
+        exec npx --yes smee-client@5.0.0 --url "$$SMEE_URL" --target http://api:8080/webhooks/github
+    depends_on:
+      - api
+
   postgres:
     image: pgvector/pgvector:pg19
     environment:
