@@ -12,6 +12,11 @@ public class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string Secret = "test-secret";
     public const string ClientId = "test-client-id";
+    public const string AppId = "1234";
+
+    public static readonly RSA AppKey = RSA.Create(2048);
+
+    private readonly string _appKeyPath = Path.GetTempFileName();
 
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("pgvector/pgvector:pg19").Build();
     private readonly RedisContainer _redis = new RedisBuilder("redis:8.10").Build();
@@ -26,14 +31,18 @@ public class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
         _ => RabbitMqConnectionString
     };
 
-    public Task InitializeAsync() =>
-        Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync(), _rabbitMq.StartAsync());
+    public async Task InitializeAsync()
+    {
+        await File.WriteAllTextAsync(_appKeyPath, AppKey.ExportRSAPrivateKeyPem());
+        await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync(), _rabbitMq.StartAsync());
+    }
 
     async Task IAsyncLifetime.DisposeAsync()
     {
         await base.DisposeAsync();
         await Task.WhenAll(
             _postgres.DisposeAsync().AsTask(), _redis.DisposeAsync().AsTask(), _rabbitMq.DisposeAsync().AsTask());
+        File.Delete(_appKeyPath);
     }
 
     public static string Sign(string secret, string body) =>
@@ -48,6 +57,8 @@ public class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("GitHub:WebhookSecret", Secret);
         builder.UseSetting("GitHub:ClientId", ClientId);
         builder.UseSetting("GitHub:ClientSecret", "test-client-secret");
+        builder.UseSetting("GitHub:AppId", AppId);
+        builder.UseSetting("GitHub:PrivateKeyPath", _appKeyPath);
     }
 }
 

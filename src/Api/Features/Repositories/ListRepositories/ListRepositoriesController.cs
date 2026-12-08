@@ -11,7 +11,7 @@ public class ListRepositoriesController(
 {
     [Authorize]
     [HttpGet("/api/repositories")]
-    public async Task<ActionResult<IReadOnlyList<RepositorySummary>>> Handle() =>
+    public async Task<ActionResult<IReadOnlyList<InstallationSummary>>> Handle() =>
         await this.AsGitHubUser(logger, async (accessToken, cancellationToken) =>
             Ok(await listRepositories.Handle(new ListRepositoriesQuery(accessToken), cancellationToken)));
 }

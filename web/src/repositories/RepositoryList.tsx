@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { openOnGitHub } from './githubPopup.ts'
 
 export type Repository = {
   id: number
@@ -7,27 +8,44 @@ export type Repository = {
   url: string
 }
 
-export function RepositoryList({ repositories }: { repositories: Repository[] }) {
-  if (repositories.length === 0) {
-    return (
-      <p>
-        No repositories yet. Install the QuickPR GitHub App on a repository you administer.
-      </p>
-    )
+export type Installation = {
+  id: number
+  account: string
+  manageUrl: string
+  repositories: Repository[]
+}
+
+export function RepositoryList({ installations, added }: { installations: Installation[]; added: Set<number> }) {
+  if (installations.length === 0) {
+    return <p>QuickPR reviews pull requests in repositories you administer once its GitHub App can access them.</p>
   }
 
-  return (
-    <ul className="repositories">
-      {repositories.map((repository) => (
-        <li key={repository.id}>
-          <a href={repository.url}>{repository.fullName}</a>
-          <div>
-            {repository.isPrivate && <span>Private</span>}
-            <Link to={`/repositories/${repository.id}`}>Reviews</Link>
-            <Link to={`/repositories/${repository.id}/settings`}>Settings</Link>
-          </div>
-        </li>
-      ))}
-    </ul>
-  )
+  return installations.map((installation) => (
+    <section key={installation.id} className="installation">
+      <div className="heading">
+        <h3>{installation.account}</h3>
+        <a
+          href={installation.manageUrl}
+          onClick={(event) => {
+            event.preventDefault()
+            openOnGitHub(installation.manageUrl)
+          }}
+        >
+          Manage
+        </a>
+      </div>
+      <ul className="repositories">
+        {installation.repositories.map((repository) => (
+          <li key={repository.id} className={added.has(repository.id) ? 'added' : undefined}>
+            <a href={repository.url}>{repository.fullName}</a>
+            <div>
+              {repository.isPrivate && <span>Private</span>}
+              <Link to={`/repositories/${repository.id}`}>Reviews</Link>
+              <Link to={`/repositories/${repository.id}/settings`}>Settings</Link>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))
 }

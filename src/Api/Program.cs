@@ -3,12 +3,14 @@ using System.Text.Json.Serialization;
 using QuickPR.Api.Features.Reviews.WatchReviews;
 using QuickPR.Api.Security;
 using QuickPR.Infrastructure;
+using QuickPR.Infrastructure.Features.Repositories.GetInstallUrl;
 using QuickPR.Infrastructure.Features.Repositories.GetRepositorySettings;
 using QuickPR.Infrastructure.Features.Repositories.ListRepositories;
 using QuickPR.Infrastructure.Features.Repositories.UpdateRepositorySettings;
 using QuickPR.Infrastructure.Features.Reviews.ListReviews;
 using QuickPR.Infrastructure.Features.Reviews.QueueReview;
 using QuickPR.Infrastructure.Features.Reviews.WatchReviews;
+using QuickPR.Infrastructure.GitHub;
 
 var enums = new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false);
 
@@ -26,8 +28,10 @@ builder.Services
     .AddSharedInfrastructure(name =>
         builder.Configuration.GetConnectionString(name)
         ?? throw new InvalidOperationException($"Connection string {name} is not configured"))
+    .AddGitHubApp(new GitHubAppOptions(Required("GitHub:AppId"), Required("GitHub:PrivateKeyPath")))
     .AddQueueReview()
     .AddListRepositories()
+    .AddGetInstallUrl()
     .AddGetRepositorySettings()
     .AddUpdateRepositorySettings()
     .AddListReviews()
@@ -48,5 +52,10 @@ app.MapControllers();
 app.MapHub<ReviewsHub>(ReviewsHub.Path);
 
 app.Run();
+
+string Required(string key) =>
+    builder.Configuration[key] is { Length: > 0 } value
+        ? value
+        : throw new InvalidOperationException($"{key} is not configured");
 
 public partial class Program;
