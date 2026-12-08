@@ -14,12 +14,7 @@ internal class QueueReviewStore(QuickPrDbContext db) : IQueueReviewStore
     {
         var (repository, pullRequest) = (command.Repository, command.PullRequest);
 
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO "Repositories" ("Id", "FullName", "InstallationId")
-            VALUES ({repository.Id}, {repository.FullName}, {repository.InstallationId})
-            ON CONFLICT ("Id") DO UPDATE
-            SET "FullName" = excluded."FullName", "InstallationId" = excluded."InstallationId"
-            """, cancellationToken);
+        await db.Database.UpsertRepository(repository, cancellationToken);
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO "PullRequests" ("Id", "RepositoryId", "Number", "Title")
             VALUES ({pullRequest.Id}, {pullRequest.RepositoryId}, {pullRequest.Number}, {pullRequest.Title})

@@ -5,6 +5,7 @@ using QuickPR.Api.Security;
 using QuickPR.Infrastructure;
 using QuickPR.Infrastructure.Features.Repositories.GetRepositorySettings;
 using QuickPR.Infrastructure.Features.Repositories.ListRepositories;
+using QuickPR.Infrastructure.Features.Repositories.RecordInstalledRepositories;
 using QuickPR.Infrastructure.Features.Repositories.UpdateRepositorySettings;
 using QuickPR.Infrastructure.Features.Reviews.ListReviews;
 using QuickPR.Infrastructure.Features.Reviews.QueueReview;
@@ -28,6 +29,7 @@ builder.Services
         ?? throw new InvalidOperationException($"Connection string {name} is not configured"))
     .AddQueueReview()
     .AddListRepositories()
+    .AddRecordInstalledRepositories()
     .AddGetRepositorySettings()
     .AddUpdateRepositorySettings()
     .AddListReviews()

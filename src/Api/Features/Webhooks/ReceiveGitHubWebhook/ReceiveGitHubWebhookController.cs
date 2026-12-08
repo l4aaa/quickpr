@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using QuickPR.Application.Features.Repositories.RecordInstalledRepositories;
 using QuickPR.Application.Features.Reviews.QueueReview;
 
 namespace QuickPR.Api.Features.Webhooks.ReceiveGitHubWebhook;
@@ -6,6 +7,7 @@ namespace QuickPR.Api.Features.Webhooks.ReceiveGitHubWebhook;
 public class ReceiveGitHubWebhookController(
     IConfiguration configuration,
     QueueReviewHandler queueReview,
+    RecordInstalledRepositoriesHandler recordInstalledRepositories,
     ILogger<ReceiveGitHubWebhookController> logger) : ControllerBase
 {
     [HttpPost("/webhooks/github")]
@@ -31,6 +33,18 @@ public class ReceiveGitHubWebhookController(
         var eventName = Request.Headers["X-GitHub-Event"].ToString();
         var deliveryId = Request.Headers["X-GitHub-Delivery"].ToString();
         logger.LogInformation("Received webhook {Event}, delivery {Delivery}", eventName, deliveryId);
+
+        if (eventName is "installation" or "installation_repositories")
+        {
+            var installationEvent = InstallationEvent.Parse(body.ToArray());
+            if (installationEvent is null)
+            {
+                return BadRequest();
+            }
+
+            await recordInstalledRepositories.Handle(installationEvent.ToCommand(), cancellationToken);
+            return Accepted();
+        }
 
         if (eventName != "pull_request")
         {
