@@ -47,7 +47,8 @@ GitHub, Settings, Developer settings, GitHub Apps, New GitHub App.
 - **Name:** globally unique, for example `quickpr-<your-login>`.
 - **Homepage URL:** the repository URL.
 - **Callback URL:** `http://localhost:8080/api/auth/callback`.
-- **Request user authorization (OAuth) during installation:** checked.
+- **Request user authorization (OAuth) during installation:** unchecked. The dashboard signs users in itself, and GitHub ignores the Setup URL when this is checked.
+- **Setup URL:** `http://localhost:8080/github/setup`, with **Redirect on update** checked. GitHub returns there after an install and after any change to repository access. The page tells the dashboard to reload its repositories and closes its window.
 - **Webhook:** active, URL is the smee channel, secret is a random value you generate (`GITHUB_WEBHOOK_SECRET`). It can be left inactive until webhook intake is built.
 - **Repository permissions:** Pull requests read and write, Contents read, Checks write. Metadata read is automatic.
 - **Events:** Pull request. `installation` and `installation_repositories` are delivered automatically.
