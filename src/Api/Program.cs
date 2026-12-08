@@ -6,6 +6,7 @@ using QuickPR.Infrastructure;
 using QuickPR.Infrastructure.Features.Repositories.GetInstallUrl;
 using QuickPR.Infrastructure.Features.Repositories.GetRepositorySettings;
 using QuickPR.Infrastructure.Features.Repositories.ListRepositories;
+using QuickPR.Infrastructure.Features.Repositories.RecordInstalledRepositories;
 using QuickPR.Infrastructure.Features.Repositories.UpdateRepositorySettings;
 using QuickPR.Infrastructure.Features.Reviews.ListReviews;
 using QuickPR.Infrastructure.Features.Reviews.QueueReview;
@@ -32,6 +33,7 @@ builder.Services
     .AddQueueReview()
     .AddListRepositories()
     .AddGetInstallUrl()
+    .AddRecordInstalledRepositories()
     .AddGetRepositorySettings()
     .AddUpdateRepositorySettings()
     .AddListReviews()
