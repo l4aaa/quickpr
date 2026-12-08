@@ -13,7 +13,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/github/setup" element={<AccessUpdated />} />
         <Route path="*" element={<App />} />
       </Routes>
-      <Toaster theme="system" position="bottom-right" richColors closeButton />
+      <Toaster theme="system" position="top-right" richColors closeButton />
     </BrowserRouter>
   </StrictMode>,
 )
