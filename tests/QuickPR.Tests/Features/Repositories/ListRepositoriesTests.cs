@@ -20,18 +20,19 @@ public class ListRepositoriesTests(ApiFixture api)
     }
 
     [Fact]
-    public async Task Lists_only_administered_repositories_across_installations_and_pages()
+    public async Task Groups_administered_repositories_by_installation_across_pages()
     {
-        GivenInstallations(1, 2);
+        GivenInstallations((1, "owner"), (2, "Acme"), (3, "readonly-org"));
         GivenRepositories(1, page: 1, Enumerable.Range(1, 100).Select(id => Repository(id, $"owner/other-{id}", admin: false)));
-        GivenRepositories(1, page: 2, [Repository(101, "owner/zebra", admin: true)]);
-        GivenRepositories(2, page: 1, [Repository(102, "Owner/apple", admin: true, isPrivate: true)]);
+        GivenRepositories(1, page: 2, [Repository(101, "owner/zebra", admin: true), Repository(103, "owner/apple", admin: true)]);
+        GivenRepositories(2, page: 1, [Repository(102, "Acme/api", admin: true, isPrivate: true)]);
+        GivenRepositories(3, page: 1, [Repository(104, "readonly-org/docs", admin: false)]);
 
-        var repositories = await (await SignedInClient()).GetFromJsonAsync<JsonElement>("/api/repositories");
+        var installations = await (await SignedInClient()).GetFromJsonAsync<JsonElement>("/api/repositories");
 
         Assert.Equal(
-            """[{"id":102,"fullName":"Owner/apple","isPrivate":true,"url":"https://github.com/Owner/apple"},{"id":101,"fullName":"owner/zebra","isPrivate":false,"url":"https://github.com/owner/zebra"}]""",
-            repositories.GetRawText());
+            """[{"id":2,"account":"Acme","manageUrl":"https://github.com/settings/installations/2","repositories":[{"id":102,"fullName":"Acme/api","isPrivate":true,"url":"https://github.com/Acme/api"}]},{"id":1,"account":"owner","manageUrl":"https://github.com/settings/installations/1","repositories":[{"id":103,"fullName":"owner/apple","isPrivate":false,"url":"https://github.com/owner/apple"},{"id":101,"fullName":"owner/zebra","isPrivate":false,"url":"https://github.com/owner/zebra"}]}]""",
+            installations.GetRawText());
     }
 
     [Fact]
@@ -78,9 +79,16 @@ public class ListRepositoriesTests(ApiFixture api)
         return client;
     }
 
-    private void GivenInstallations(params int[] ids) =>
-        _github.ApiResponses[Installations + 1] = (HttpStatusCode.OK,
-            JsonSerializer.Serialize(new { installations = ids.Select(id => new { id }) }));
+    private void GivenInstallations(params (int Id, string Login)[] installations) =>
+        _github.ApiResponses[Installations + 1] = (HttpStatusCode.OK, JsonSerializer.Serialize(new
+        {
+            installations = installations.Select(installation => new
+            {
+                id = installation.Id,
+                account = new { login = installation.Login },
+                html_url = $"https://github.com/settings/installations/{installation.Id}"
+            })
+        }));
 
     private void GivenRepositories(int installation, int page, IEnumerable<object> repositories) =>
         _github.ApiResponses[$"https://api.github.com/user/installations/{installation}/repositories?per_page=100&page={page}"] =

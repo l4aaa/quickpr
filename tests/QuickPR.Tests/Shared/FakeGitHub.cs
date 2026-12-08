@@ -1,5 +1,8 @@
+using System.Buffers.Text;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.OAuth;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -13,6 +16,8 @@ public class FakeGitHub : HttpMessageHandler
     public const string AccessToken = "user-access-token";
 
     public Dictionary<string, (HttpStatusCode Status, string Json)> ApiResponses { get; } = [];
+
+    public int AppRequests { get; private set; }
 
     public WebApplicationFactory<Program> CreateFactory(ApiFixture api) =>
         api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
@@ -54,6 +59,14 @@ public class FakeGitHub : HttpMessageHandler
                 $$"""{"access_token":"{{AccessToken}}","token_type":"bearer","expires_in":3600}""");
         }
 
+        if (url == "https://api.github.com/app" && IsAppToken(request.Headers.Authorization?.Parameter))
+        {
+            AppRequests++;
+            return ApiResponses.TryGetValue(url, out var app)
+                ? Respond(app.Status, app.Json)
+                : Respond(HttpStatusCode.NotFound, "{}");
+        }
+
         if (request.Headers.Authorization?.Parameter != AccessToken || request.Headers.UserAgent.Count == 0)
         {
             return Respond(HttpStatusCode.Forbidden, "{}");
@@ -67,6 +80,22 @@ public class FakeGitHub : HttpMessageHandler
         return ApiResponses.TryGetValue(url, out var response)
             ? Respond(response.Status, response.Json)
             : Respond(HttpStatusCode.NotFound, "{}");
+    }
+
+    private static bool IsAppToken(string? token)
+    {
+        var parts = token?.Split('.') ?? [];
+        if (parts.Length != 3)
+        {
+            return false;
+        }
+
+        var signed = ApiFixture.AppKey.VerifyData(
+            Encoding.ASCII.GetBytes($"{parts[0]}.{parts[1]}"), Base64Url.DecodeFromChars(parts[2]),
+            HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var issuer = JsonDocument.Parse(Base64Url.DecodeFromChars(parts[1])).RootElement.GetProperty("iss").GetString();
+
+        return signed && issuer == ApiFixture.AppId;
     }
 
     private static Task<HttpResponseMessage> Respond(HttpStatusCode status, string json) =>

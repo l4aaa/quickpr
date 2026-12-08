@@ -9,6 +9,7 @@ public class HttpContractTests(ApiFixture api)
     [Theory]
     [InlineData("GET", "/api/auth/me", HttpStatusCode.Unauthorized)]
     [InlineData("GET", "/api/repositories", HttpStatusCode.Unauthorized)]
+    [InlineData("GET", "/api/app/install-url", HttpStatusCode.Unauthorized)]
     [InlineData("POST", "/api/auth/logout", HttpStatusCode.NoContent)]
     [InlineData("GET", "/api/auth/logout", HttpStatusCode.MethodNotAllowed)]
     [InlineData("POST", "/api/auth/login", HttpStatusCode.MethodNotAllowed)]
