@@ -17,9 +17,19 @@ internal class QuickPrDbContext(DbContextOptions<QuickPrDbContext> options) : Db
 
     public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
 
+    public DbSet<RepositorySettings> RepositorySettings => Set<RepositorySettings>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Repository>().Property(repository => repository.Id).ValueGeneratedNever();
+
+        modelBuilder.Entity<RepositorySettings>(settings =>
+        {
+            settings.HasKey(s => s.RepositoryId);
+            settings.Property(s => s.RepositoryId).ValueGeneratedNever();
+            settings.Property(s => s.Strictness).HasConversion<string>();
+            settings.Ignore(s => s.MinimumSeverity);
+        });
 
         modelBuilder.Entity<PullRequest>(pullRequest =>
         {

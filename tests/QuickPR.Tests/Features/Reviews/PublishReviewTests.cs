@@ -75,6 +75,28 @@ public class PublishReviewTests(ApiFixture api) : IAsyncLifetime
             comment.GetProperty("body").GetString());
     }
 
+    [Theory]
+    [InlineData(null, "medium", 1)]
+    [InlineData(Strictness.Relaxed, "medium", 0)]
+    [InlineData(Strictness.Relaxed, "high", 1)]
+    [InlineData(Strictness.Normal, "low", 0)]
+    [InlineData(Strictness.Strict, "low", 1)]
+    public async Task Posts_only_findings_the_repository_strictness_allows(
+        Strictness? strictness, string severity, int expectedComments)
+    {
+        if (strictness is { } saved)
+        {
+            await GivenSettings(saved, "Check the math.");
+        }
+
+        _model.Severity = severity;
+
+        await Run();
+
+        Assert.Equal(expectedComments, Assert.Single(_gitHub.Posted).GetProperty("comments").GetArrayLength());
+        Assert.Equal(strictness is not null, _model.LastInput!.StartsWith("<repository-notes>\nCheck the math.\n"));
+    }
+
     [Fact]
     public async Task Does_not_review_again_once_the_marker_is_posted()
     {
@@ -211,6 +233,28 @@ public class PublishReviewTests(ApiFixture api) : IAsyncLifetime
         return await scope.ServiceProvider.GetRequiredService<IReviewPipeline>().Run(_review, CancellationToken.None);
     }
 
+    [Fact]
+    public async Task Skips_without_calling_the_model_when_the_repository_ignores_every_changed_file()
+    {
+        await GivenSettings(Strictness.Strict, "", ["**/*.py"]);
+
+        Assert.Equal(SkipReason.NothingToReview, await Run());
+
+        Assert.Equal(0, _model.Calls);
+        Assert.Empty(_gitHub.Posted);
+        Assert.Empty(_gitHub.Comments);
+    }
+
+    private async Task GivenSettings(Strictness strictness, string instructions, string[]? ignoredPaths = null)
+    {
+        var settings = new RepositorySettings(_id);
+        Assert.True(settings.Update(strictness, ignoredPaths ?? [], instructions));
+        await using var scope = api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<QuickPrDbContext>();
+        db.Add(settings);
+        await db.SaveChangesAsync();
+    }
+
     private async Task GivenEarlierReview(ReviewStatus status, Finding finding)
     {
         var earlier = new Review(Guid.CreateVersion7(), _id, "earlier-sha");
@@ -229,11 +273,16 @@ public class PublishReviewTests(ApiFixture api) : IAsyncLifetime
 
         public int Calls => _calls;
 
+        public string Severity { get; set; } = "high";
+
+        public string? LastInput { get; private set; }
+
         public Task<string> CompleteJson(LlmRequest request, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _calls);
-            return Task.FromResult("""
-                {"findings":[{"line":2,"quote":"return total / len(items)","category":"bug","severity":"high",
+            LastInput = request.Input;
+            return Task.FromResult($$"""
+                {"findings":[{"line":2,"quote":"return total / len(items)","category":"bug","severity":"{{Severity}}",
                 "message":"Divides by zero","suggestion":"return total / max(len(items), 1)"}]}
                 """);
         }

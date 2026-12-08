@@ -4,7 +4,7 @@ A GitHub App plus web dashboard. Each opened or updated pull request is reviewed
 
 ## Status
 
-M0 is complete and M1 is in progress. The API has `/health`, OpenAPI and a webhook endpoint that saves a review and queues a job on `review.requested` for pull request events, plus GitHub sign-in (`/api/auth/login`, `me`, `logout`) and `/api/repositories`, which the web app lists. The worker consumes `review.requested` and runs the whole pipeline: `PullRequestFetcher` (GitHub App sign-in, stale checks, draft and bot checks, size limits), `ReviewAnalyzer` (chunking, Ollama, saved findings), then posts one GitHub review with inline comments, or one comment explaining why a draft, bot or oversized pull request was skipped. Milestones are in `docs/spec.md`; M1 continues with repository settings (FR-9) and live progress (FR-11).
+M0 is complete and M1 is in progress. The API has `/health`, OpenAPI and a webhook endpoint that saves a review and queues a job on `review.requested` for pull request events, plus GitHub sign-in (`/api/auth/login`, `me`, `logout`), `/api/repositories`, which the web app lists, and per-repository settings (`/api/repositories/{id}/settings`: strictness, ignored paths, custom instructions) with a dashboard page. The worker consumes `review.requested` and runs the whole pipeline: `PullRequestFetcher` (GitHub App sign-in, stale checks, draft and bot checks, size limits), `ReviewAnalyzer` (chunking, Ollama, strictness, saved findings), then posts one GitHub review with inline comments, or one comment explaining why a draft, bot or oversized pull request was skipped. Milestones are in `docs/spec.md`; M1 continues with live progress (FR-11) and the smoke tests.
 
 ## Stack
 

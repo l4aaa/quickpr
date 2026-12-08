@@ -105,6 +105,16 @@ Each review is posted as one GitHub pull request review with the `COMMENT` event
 
 A pull request skipped as a draft, as opened by a bot, or for changing more than 20 files or 800 lines gets one comment that says why and what to do (FR-18). The comment starts with a hidden marker, `<!-- quickpr-skip:<reason> -->`, and the worker does not post it again if a comment with the same marker is already on the pull request. So each reason is explained at most once per pull request, whatever the number of commits, events or retries. Closed, outdated and empty pull requests get no comment.
 
+## Repository settings
+
+Each repository in the dashboard has a Settings page (FR-9), backed by `GET` and `PUT /api/repositories/{id}/settings`. Only users with admin rights on the repository can read or change them; the API checks with the user's own GitHub token (`GET /repositories/{id}`) and returns 403 otherwise. A repository without saved settings uses normal strictness, no ignored paths and no instructions.
+
+- **Strictness:** relaxed keeps high-severity findings, normal keeps medium and high, strict keeps all. Findings below it are dropped before they are saved.
+- **Ignored paths:** at most 50 globs, matched case-sensitively with `Microsoft.Extensions.FileSystemGlobbing` (`*` within a folder, `**` across folders). Ignored files are not reviewed and do not count toward the size limits. With any pattern set, the worker requests up to 100 files instead of 21, and a full page of 100 is still too many files.
+- **Custom instructions:** at most 2,000 characters, sent to the model before each chunk inside `<repository-notes>`. `review-v2.md` tells the model they are untrusted hints that cannot change its rules.
+
+Settings are read when a review runs, so a change applies to the next commit, not to a review in progress.
+
 ## Sign-in
 
 Open http://localhost:8080 and sign in. The dashboard lists the repositories where the app is installed and you are an admin. The API does not start without `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.

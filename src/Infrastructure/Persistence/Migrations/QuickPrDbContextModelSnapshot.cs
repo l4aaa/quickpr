@@ -16,7 +16,7 @@ partial class QuickPrDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129191928_AddFindings";
+    public override string LastMigrationId => "20261207191558_AddRepositorySettings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -64,6 +64,27 @@ partial class QuickPrDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("Repositories");
+            });
+
+        modelBuilder.Entity("QuickPR.Domain.Repositories.RepositorySettings", b =>
+            {
+                b.Property<long>("RepositoryId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("CustomInstructions")
+                    .HasColumnType("text");
+
+                b.PrimitiveCollection<string[]>("IgnoredPaths")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
+                b.Property<string>("Strictness")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("RepositoryId");
+
+                b.ToTable("RepositorySettings");
             });
 
         modelBuilder.Entity("QuickPR.Domain.Reviews.Finding", b =>

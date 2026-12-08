@@ -8,6 +8,7 @@ namespace QuickPR.Application.Features.Reviews.ProcessReview;
 public class ReviewPipeline(
     PullRequestFetcher fetcher,
     IReviewTargets targets,
+    IReviewSettings settings,
     ReviewAnalyzer analyzer,
     IPostedFindings postedFindings,
     IReviewPoster poster) : IReviewPipeline
@@ -15,7 +16,8 @@ public class ReviewPipeline(
     public async Task<SkipReason?> Run(Review review, CancellationToken cancellationToken)
     {
         var target = await targets.Get(review.Id, cancellationToken);
-        var fetched = await fetcher.Fetch(review, cancellationToken);
+        var repositorySettings = await settings.For(review.Id, cancellationToken);
+        var fetched = await fetcher.Fetch(review, repositorySettings.IgnoredPaths, cancellationToken);
         if (fetched.SkipReason is { } skipReason)
         {
             await ExplainSkip(target, skipReason, cancellationToken);
@@ -27,7 +29,7 @@ public class ReviewPipeline(
             return null;
         }
 
-        var analysis = await analyzer.Analyze(review, fetched.Files, cancellationToken);
+        var analysis = await analyzer.Analyze(review, fetched.Files, repositorySettings, cancellationToken);
         var posted = await postedFindings.On(review.PullRequestId, cancellationToken);
         Finding[] fresh = [.. analysis.Findings.Where(finding => !posted.Contains((finding.Path, finding.LineText)))];
 

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
+import { Navigate, Route, Routes, useParams } from 'react-router'
 import { getOrSignedOut } from './api.ts'
 import { SignIn } from './auth/SignIn.tsx'
 import { SignOutButton } from './auth/SignOutButton.tsx'
 import { type Repository, RepositoryList } from './repositories/RepositoryList.tsx'
+import { RepositorySettings } from './repositories/RepositorySettings.tsx'
 
 type State =
   | { status: 'loading' }
@@ -23,6 +25,17 @@ async function load(): Promise<State> {
   } catch {
     return { status: 'failed', login }
   }
+}
+
+function SettingsPage({ repositories }: { repositories: Repository[] }) {
+  const { id } = useParams()
+  const repository = repositories.find((candidate) => String(candidate.id) === id)
+
+  return repository ? (
+    <RepositorySettings key={repository.id} repository={repository} />
+  ) : (
+    <Navigate to="/" replace />
+  )
 }
 
 function App() {
@@ -47,10 +60,22 @@ function App() {
       {state.status === 'signedOut' && <SignIn />}
       {state.status === 'failed' && <p role="alert">Something went wrong. Reload to try again.</p>}
       {state.status === 'ready' && (
-        <section>
-          <h2>Your repositories</h2>
-          <RepositoryList repositories={state.repositories} />
-        </section>
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <section>
+                <h2>Your repositories</h2>
+                <RepositoryList repositories={state.repositories} />
+              </section>
+            }
+          />
+          <Route
+            path="/repositories/:id/settings"
+            element={<SettingsPage repositories={state.repositories} />}
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       )}
     </main>
   )

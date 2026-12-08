@@ -79,3 +79,45 @@ a {
 .repositories span {
   color: var(--muted);
 }
+
+.repositories li div {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.settings {
+  display: grid;
+  gap: 1.25rem;
+  justify-items: start;
+}
+
+.settings label {
+  display: grid;
+  gap: 0.4rem;
+  width: 100%;
+  font-weight: 600;
+}
+
+.settings select,
+.settings textarea {
+  font: inherit;
+  font-weight: normal;
+  padding: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: inherit;
+  background: transparent;
+}
+
+.settings select {
+  justify-self: start;
+}
+
+.settings small {
+  font-weight: normal;
+  color: var(--muted);
+}
+
+.settings .button {
+  margin: 0;
+}

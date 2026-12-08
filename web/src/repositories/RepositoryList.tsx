@@ -1,3 +1,5 @@
+import { Link } from 'react-router'
+
 export type Repository = {
   id: number
   fullName: string
@@ -19,7 +21,10 @@ export function RepositoryList({ repositories }: { repositories: Repository[] })
       {repositories.map((repository) => (
         <li key={repository.id}>
           <a href={repository.url}>{repository.fullName}</a>
-          {repository.isPrivate && <span>Private</span>}
+          <div>
+            {repository.isPrivate && <span>Private</span>}
+            <Link to={`/repositories/${repository.id}/settings`}>Settings</Link>
+          </div>
         </li>
       ))}
     </ul>

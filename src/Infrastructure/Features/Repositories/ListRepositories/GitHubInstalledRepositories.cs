@@ -1,10 +1,10 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 using QuickPR.Application.Features.Repositories.ListRepositories;
+using QuickPR.Application.Features.Repositories.Shared;
+using QuickPR.Infrastructure.GitHub;
 
 namespace QuickPR.Infrastructure.Features.Repositories.ListRepositories;
 
@@ -13,17 +13,10 @@ internal class GitHubInstalledRepositories([FromKeyedServices("GitHub")] HttpMes
 {
     private const int PageSize = 100;
 
-    private static readonly JsonSerializerOptions Json = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-        RespectNullableAnnotations = true,
-        RespectRequiredConstructorParameters = true
-    };
-
     public async Task<IReadOnlyList<InstalledRepository>> List(
         string userAccessToken, CancellationToken cancellationToken)
     {
-        using var client = CreateClient(userAccessToken);
+        using var client = GitHubUserClient.Create(gitHub, userAccessToken);
 
         var installations = await GetAllPages<InstallationsPage, Installation>(
             client, "user/installations", page => page.Installations, cancellationToken);
@@ -42,20 +35,6 @@ internal class GitHubInstalledRepositories([FromKeyedServices("GitHub")] HttpMes
         return repositories;
     }
 
-    private HttpClient CreateClient(string userAccessToken)
-    {
-        var client = new HttpClient(gitHub, disposeHandler: false)
-        {
-            BaseAddress = new Uri("https://api.github.com/"),
-            Timeout = TimeSpan.FromSeconds(10)
-        };
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", userAccessToken);
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("QuickPR", null));
-        client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
-
-        return client;
-    }
-
     private static async Task<List<TItem>> GetAllPages<TPage, TItem>(
         HttpClient client, string path, Func<TPage, IReadOnlyList<TItem>> items, CancellationToken cancellationToken)
     {
@@ -69,7 +48,7 @@ internal class GitHubInstalledRepositories([FromKeyedServices("GitHub")] HttpMes
             }
 
             response.EnsureSuccessStatusCode();
-            var pageItems = items((await response.Content.ReadFromJsonAsync<TPage>(Json, cancellationToken))!);
+            var pageItems = items((await response.Content.ReadFromJsonAsync<TPage>(GitHubUserClient.Json, cancellationToken))!);
             all.AddRange(pageItems);
 
             if (pageItems.Count < PageSize)

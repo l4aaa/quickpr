@@ -29,9 +29,10 @@ public static class FindingFilter
             finding.Category, finding.Severity, message, Clean(finding.Suggestion));
     }
 
-    public static IReadOnlyList<Finding> Rank(IEnumerable<Finding> findings) =>
+    public static IReadOnlyList<Finding> Rank(IEnumerable<Finding> findings, Severity minimum) =>
     [
         .. findings
+            .Where(finding => finding.Severity >= minimum)
             .OrderByDescending(finding => finding.Severity)
             .DistinctBy(finding => (finding.Path, finding.LineText))
             .Take(MaxFindingsPerReview)
