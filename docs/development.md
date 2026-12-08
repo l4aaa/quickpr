@@ -49,7 +49,7 @@ GitHub, Settings, Developer settings, GitHub Apps, New GitHub App.
 - **Callback URL:** `http://localhost:8080/api/auth/callback`.
 - **Request user authorization (OAuth) during installation:** unchecked. The dashboard signs users in itself, and GitHub ignores the Setup URL when this is checked.
 - **Setup URL:** `http://localhost:8080/github/setup`, with **Redirect on update** checked. GitHub returns there after an install and after any change to repository access. The page tells the dashboard to reload its repositories and closes its window.
-- **Webhook:** active, URL is the smee channel, secret is a random value you generate (`GITHUB_WEBHOOK_SECRET`). It can be left inactive until webhook intake is built.
+- **Webhook:** active, URL is the smee channel, secret is a random value you generate (`GITHUB_WEBHOOK_SECRET`). The API rejects deliveries signed with any other secret (401, `Rejected webhook with an invalid signature`), so after changing it on either side, change it on the other too.
 - **Repository permissions:** Pull requests read and write, Contents read, Checks write. Metadata read is automatic.
 - **Events:** Pull request. `installation` and `installation_repositories` are delivered automatically.
 - **Where can this be installed:** only on this account.
@@ -68,7 +68,7 @@ While the stack is up, anything posted to the channel reaches the API, which onl
 
 ## Not wired yet
 
-- `dotnet run --project src/Api` needs reachable PostgreSQL, Redis and RabbitMQ (`ConnectionStrings__Postgres`, `__Redis`, `__RabbitMq`) and `GitHub__WebhookSecret`, `GitHub__ClientId` and `GitHub__ClientSecret`. Compose does not publish those ports.
+- `dotnet run --project src/Api` needs reachable PostgreSQL, Redis and RabbitMQ (`ConnectionStrings__Postgres`, `__Redis`, `__RabbitMq`) and `GitHub__WebhookSecret`, `GitHub__ClientId`, `GitHub__ClientSecret`, `GitHub__AppId` and `GitHub__PrivateKeyPath`. Compose does not publish those ports.
 
 ## Review jobs
 
@@ -125,7 +125,19 @@ Each repository's page in the dashboard (`/repositories/{id}`) lists its 50 newe
 
 ## Sign-in
 
-Open http://localhost:8080 and sign in. The dashboard lists the repositories where the app is installed and you are an admin. The API does not start without `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
+Open http://localhost:8080 and sign in. The dashboard lists the repositories where the app is installed and you are an admin, grouped by account. The API does not start without `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `GITHUB_APP_ID`.
+
+## Adding repositories
+
+Granting the app access to a repository happens on GitHub, so the dashboard sends you there (FR-2).
+
+- **Add repositories** opens the app's install page in a popup. The API reads its address once from `GET /app`, signed in as the app (`GET /api/app/install-url`).
+- **Manage**, next to each account, opens that installation's settings in a popup, to add or remove repositories.
+- After you save, GitHub sends the popup to the Setup URL, `/github/setup`. That page tells the dashboard over a same-origin `BroadcastChannel` and closes itself. The dashboard reloads the list, says that access was updated and highlights new repositories. It also reloads when its tab regains focus, in case the popup was closed some other way. The setup page ignores the `installation_id` GitHub adds, so a forged link can only trigger a reload.
+
+GitHub also sends `installation` and `installation_repositories` webhooks (FR-3). For a new installation or added repositories, the API saves each repository with the installation's ID, which the worker uses to sign in for that repository. Removed repositories and deleted installations are kept in the database, because their reviews and findings refer to them.
+
+## Sessions
 
 The session lasts as long as GitHub's user token (8 hours by default). The keys that encrypt the cookie are kept in the `api-keys` volume. The cookie is `Secure`, which Chrome, Edge and Firefox accept on `http://localhost`; Safari may not.
 
@@ -133,3 +145,23 @@ The session lasts as long as GitHub's user token (8 hours by default). The keys 
 
 - `ci.yml` runs on every PR and push to `main`: backend build and test (with containers), web lint and build, compose validation and image builds. The `backend`, `web` and `docker` checks must pass before merging.
 - `publish.yml` runs on pushes to `main` and `v*` tags and pushes `ghcr.io/l4aaa/quickpr-{api,worker,web}`, tagged by commit SHA, semver and `latest`. The images are public. `docker-compose.yml` names the `latest` images, so `start.ps1` runs what CI built from `main`; `pwsh ./start.ps1 up --build` replaces them locally with images built from the checkout.
+
+## Smoke tests
+
+M1's smoke-test set is five pull requests in the private `l4aaa/quickpr-playground` repository, each on its own `sample/*` branch with planted bugs. Run them one at a time, so each time measures one review and no queue. Keep titles and descriptions in plain ASCII until #69 is settled.
+
+Results on 8 December 2026, images from `main` at `d264373`, `qwen3.5:4b` with `review-v2.md` on Ollama 0.40.21, 100% on an Arc 130V GPU. Times run from the webhook reaching the API to the review or comment appearing on GitHub.
+
+| Pull request | Sample | Result | Time |
+|---|---|---|---|
+| #2 `sample/order-totals` | Python, 14 lines, 3 planted bugs | Reviewed. Found the SQL injection. | 12 s |
+| #3 `sample/ts-cache-limiter` | TypeScript, 105 lines in 2 files, 4 planted bugs | Reviewed. Found the off-by-one limit, and the inverted TTL check on the right line with the wrong reason. One noise comment. | 9 s |
+| #4 `sample/go-inventory` | Go, 245 lines in 5 files, 4 planted bugs | Reviewed. Found none. One false finding. 4 of 5 chunks came back empty. | 8 s |
+| #5 `sample/seed-data` | SQL, 902 lines | Skipped with the "more than 800 lines" comment. | 4 s |
+| #6 `sample/js-format`, opened as a draft | JavaScript, 19 lines, 2 planted bugs | Skipped with the draft comment, then reviewed after "Ready for review". Found the `=` in a condition. | 3 s, then 7 s |
+
+- Every review is far inside the spec's 5-minute goal. Every Ollama call ended with `done_reason: stop`, with prompts of 331 to 1,418 tokens and at most 194 output tokens.
+- FR-8: a new commit on #2 that left line 5 unchanged was reviewed in 6 seconds without posting the SQL-injection finding again. Repeats are found in Postgres, so a wiped database posts earlier findings once more.
+- Quality: 3 of 13 planted bugs clearly found, 1 partly, and 2 false or noise comments. The details are on #31. The spec does not make review quality a goal.
+
+Problems found: #68 (the summary says "no problems" when findings were left out, and uses plurals for 1), #69 (smee re-serializes bodies, so non-ASCII deliveries may fail the signature check) and #70 (the compose check fails with newer Compose).

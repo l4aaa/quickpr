@@ -44,4 +44,4 @@ cd web && npm ci && npm run dev
 | `src/Worker` | Review job consumer |
 | `web` | React dashboard |
 | `tests` | .NET tests |
-| `docs` | Specification |
+| `docs` | Specification, setup guide and smoke-test results |
