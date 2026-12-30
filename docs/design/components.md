@@ -30,7 +30,7 @@ At most one `primary` button per page. Everything else is the default bordered b
 
 One possible problem, with the line of code it is about.
 
-The line of code is the largest block, because it is the evidence. Order inside the card: severity and file, code, message, suggestion, votes. Sort findings by severity, high first. The reason field appears after a vote. A line below says that the vote is saved and what it does. Links and buttons are at least 24px high, 44px for buttons on a phone.
+The line of code is the largest block, because it is the evidence. Order inside the card: severity and file, code, message, suggestion, votes. Sort findings by severity, high first. The reason field appears after a vote, with a visible label. A line below says that the vote is saved and what it does, or that saving failed. Vote buttons are never disabled, so that keyboard focus stays in place. Links and buttons are at least 24px high, 44px for buttons on a phone.
 
 ### LiveReview
 

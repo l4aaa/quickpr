@@ -7,7 +7,7 @@ export function RepositoryHeader({ repository, children }: { repository: Reposit
   const path = `/repositories/${repository.id}`
 
   return (
-    <div className="repository-header">
+    <div className="page-header">
       <Link className="back" to="/">
         <Icon name="back" />
         Repositories

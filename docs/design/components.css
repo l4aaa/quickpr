@@ -95,8 +95,8 @@ svg { display: block; flex: none; }
 .q-finding p { max-width: 68ch; }
 .q-suggest { display: grid; gap: 4px; }
 .q-suggest strong { font: 550 14px/20px var(--font-sans); color: var(--ink-muted); }
-.q-vote { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.q-vote .q-input { flex: 1 1 14rem; }
+.q-vote { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); }
+.q-reason { display: grid; flex: 1 1 14rem; gap: 6px; max-width: 40rem; font: 550 14px/20px var(--font-sans); }
 .q-vote .q-caption { flex-basis: 100%; }
 
 .q-input { width: 100%; min-height: var(--control-height); padding: 9px 12px; border: 1px solid var(--line-control); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font: 400 16px/22px var(--font-sans); }
