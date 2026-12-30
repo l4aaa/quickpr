@@ -20,7 +20,7 @@ ASP.NET Core 11 API, .NET 11 worker, React 19 + TypeScript on Vite (npm), Postgr
 | `src/Api` | Webhook intake, REST API, SignalR hub |
 | `src/Worker` | Review job consumer |
 | `web` | React dashboard (Dockerfile and nginx.conf included) |
-| `tests/QuickPR.Tests` | xUnit tests against PostgreSQL, Redis and RabbitMQ containers (Docker required), grouped under `Features`, with fixtures in `Shared` |
+| `tests/QuickPR.Tests` | xUnit tests against PostgreSQL, Redis and RabbitMQ containers (Docker required), grouped under `Features`, with fixtures in `Shared`. `Evaluation` measures review quality against a local Ollama and is skipped by default |
 | `docs` | `spec.md` and `development.md` |
 | `.github` | CI, publish workflow, Dependabot, PR template |
 
