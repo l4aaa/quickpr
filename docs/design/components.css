@@ -167,6 +167,11 @@ fieldset.q-field { border: 0; margin: 0; padding: 0; }
 
 .q-mono, .q-signin svg, .q-code, .q-code pre, .q-finding header a, textarea.q-input { font-variant-ligatures: none; }
 
+@media (max-width: 960px) {
+  .q-signin { align-items: end; padding-bottom: 40px; }
+  .q-signin > div { margin: 0 24px; }
+  .q-signin > svg { width: 100%; height: 50%; }
+}
 @media (max-width: 640px) {
   .q-page { padding: 20px 16px 48px; }
   .q-bar-in { padding: 0 16px; }
@@ -185,11 +190,9 @@ fieldset.q-field { border: 0; margin: 0; padding: 0; }
   .q-list .late { display: none; }
   .q-table:not(.q-list) :is(th, td) { padding-inline: 6px; }
   .q-table:not(.q-list) .bars { display: none; }
-  .q-weeks li:nth-child(odd) em { display: none; }
+  .q-weeks li:not(:nth-child(3n)) em { display: none; }
   .q-repos li { padding: 14px 16px; }
-  .q-signin { align-items: end; padding-bottom: 40px; }
   .q-signin > div { margin: 0 16px; }
-  .q-signin > svg { width: 100%; height: 50%; }
   .q-signin h1 { font-size: 34px; line-height: 38px; }
 }
 @media (prefers-reduced-motion: reduce) { .q-spin { animation: none; } }

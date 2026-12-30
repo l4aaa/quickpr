@@ -5,6 +5,7 @@ import { getOrSignedOut } from './api.ts'
 import { SignIn } from './auth/SignIn.tsx'
 import { SignOutButton } from './auth/SignOutButton.tsx'
 import { Mark } from './Mark.tsx'
+import { ErrorMessage, Loading } from './Messages.tsx'
 import { AddRepositoriesButton } from './repositories/RepositoryAccess.tsx'
 import { onAccessUpdated } from './repositories/githubPopup.ts'
 import { type Installation, type Repository, RepositoryList } from './repositories/RepositoryList.tsx'
@@ -103,6 +104,10 @@ function App() {
     }
   }, [reload])
 
+  if (state.status === 'signedOut') {
+    return <SignIn />
+  }
+
   const repositories = state.status === 'ready' ? repositoriesOf(state.installations) : []
 
   return (
@@ -122,18 +127,27 @@ function App() {
         </div>
       </header>
       <main>
-        {state.status === 'loading' && <p>Loading…</p>}
-        {state.status === 'signedOut' && <SignIn />}
-        {state.status === 'failed' && <p role="alert">Something went wrong. Reload to try again.</p>}
+        {state.status === 'loading' && (
+          <div className="page-header">
+            <Loading what="repositories" />
+          </div>
+        )}
+        {state.status === 'failed' && (
+          <div className="page-header">
+            <ErrorMessage text="Your repositories could not be loaded." onRetry={() => location.reload()} />
+          </div>
+        )}
         {state.status === 'ready' && (
           <Routes>
             <Route
               path="/"
               element={
                 <section>
-                  <div className="heading">
-                    <h1>Your repositories</h1>
-                    <AddRepositoriesButton />
+                  <div className="page-header">
+                    <div className="title">
+                      <h1>Your repositories</h1>
+                      <AddRepositoriesButton />
+                    </div>
                   </div>
                   <RepositoryList installations={state.installations} added={state.added} />
                 </section>

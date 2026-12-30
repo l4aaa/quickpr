@@ -2,7 +2,7 @@
 
 QuickPR puts a lens over a pull request. The page stays quiet so that the line of code stands out. When in doubt, remove something around the code before making the code louder.
 
-Approved on 30 December 2026. The dashboard is being restyled to it page by page.
+Approved on 30 December 2026. All dashboard pages follow it.
 
 - [preview.html](preview.html): every component and screen. Open it in a browser. It loads its two fonts from Google Fonts.
 - [components.md](components.md): how to use each part.

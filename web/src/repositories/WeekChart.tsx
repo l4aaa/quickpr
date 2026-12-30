@@ -18,18 +18,20 @@ export function WeekChart<T extends { week: string }>({
   describe: (week: T) => string[]
 }) {
   return (
-    <figure className="chart">
-      <figcaption>{title}</figcaption>
-      {series.length > 1 && (
-        <ul className="legend">
-          {series.map(({ name, className }) => (
-            <li key={name}>
-              <span className={`swatch ${className}`} />
-              {name}
-            </li>
-          ))}
-        </ul>
-      )}
+    <figure className="panel chart">
+      <figcaption>
+        {title}
+        {series.length > 1 && (
+          <ul className="legend">
+            {series.map(({ name, className }) => (
+              <li key={name}>
+                <span className={`swatch ${className}`} />
+                {name}
+              </li>
+            ))}
+          </ul>
+        )}
+      </figcaption>
       <div className="plot">
         {[max, max / 2, 0].map((tick) => (
           <span key={tick} className="tick" style={{ bottom: `${(tick / max) * 100}%` }}>

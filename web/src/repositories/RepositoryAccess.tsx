@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getOrSignedOut } from '../api.ts'
+import { Icon } from '../Icon.tsx'
 import { announceAccessUpdated, openOnGitHub } from './githubPopup.ts'
 
 export function AddRepositoriesButton() {
@@ -14,10 +15,11 @@ export function AddRepositoriesButton() {
   return (
     <button
       type="button"
-      className="button"
+      className="button primary"
       disabled={!installUrl}
       onClick={() => installUrl && openOnGitHub(installUrl)}
     >
+      <Icon name="add" />
       Add repositories
     </button>
   )
@@ -31,8 +33,11 @@ export function AccessUpdated() {
 
   return (
     <main>
-      <p>Repository access updated. You can close this window.</p>
-      <a href="/">Back to QuickPR</a>
+      <div className="panel empty">
+        <h1>Repository access updated</h1>
+        <p>You can close this window.</p>
+        <a href="/">Back to QuickPR</a>
+      </div>
     </main>
   )
 }

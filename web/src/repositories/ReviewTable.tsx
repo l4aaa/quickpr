@@ -30,7 +30,7 @@ export function ReviewTable({ repository, reviews }: { repository: Repository; r
           {reviews.map((review) => (
             <tr key={review.id}>
               <td>
-                <a className="pull-request" href={`${repository.url}/pull/${review.pullRequestNumber}`}>
+                <a className="main-link" href={`${repository.url}/pull/${review.pullRequestNumber}`}>
                   {review.pullRequestTitle}
                 </a>
                 <small>
