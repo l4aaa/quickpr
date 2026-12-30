@@ -188,21 +188,24 @@ Reviews use past feedback as examples (FR-13). Before a review, the worker embed
 - If embedding fails, the review runs without examples and the worker logs a warning.
 - The vectors have 768 dimensions. After changing `OLLAMA_EMBED_MODEL`, empty `FindingEmbeddings`, so that all vectors come from the same model.
 
-## Demo data
+## Demo
 
-`demo.ps1` starts the dashboard with sample reviews, findings, votes and settings, so every page has something to show:
+`demo.ps1` starts the whole app with sample reviews, findings, votes and settings, ready to review real pull requests next to them:
 
 ```sh
 pwsh ./demo.ps1 <owner>/<repository>
 ```
 
-- Name a repository you administer and have installed the App on. The dashboard asks GitHub what you may see, so the sample data has to belong to a real repository. The script looks up its ID with the GitHub CLI (`gh`), which must be signed in. Nothing is written to GitHub.
-- The data lives in its own Compose project, `quickpr-demo`, with its own volumes, so it never mixes with real reviews. Stop the normal stack first (`pwsh ./start.ps1 down`), because both use the same ports.
-- The worker, smee and Ollama are not started, so nothing is reviewed. The API still needs the App's values in `.env`.
+Keep the window open during the demo. Press Enter there to end it, which removes the demo's containers and data. Ctrl+C does the same. Every run starts from the same clean state, also when the last window was closed without ending the demo.
+
+- Name a repository you administer and have installed the App on. The dashboard asks GitHub what you may see, so the sample data has to belong to a real repository. The script looks up its ID with the GitHub CLI (`gh`), which must be signed in.
+- It needs the same setup as `start.ps1`, including Ollama and `SMEE_URL`. Stop the normal stack first (`pwsh ./start.ps1 down`), because both use the same ports.
+- The data lives in its own Compose project, `quickpr-demo`, with its own volumes, so real reviews are never mixed in or wiped.
+- To show a live review, open a pull request in any repository the App is installed on. Its comments are real and stay on GitHub after the demo, so close the pull request yourself.
+- Live reviews in the named repository use the sample settings (strict, and `docs/` is ignored), and the sample votes can serve as examples.
+- Sign in again for each demo, because the session keys are wiped too.
 - `-Build` builds the images from your checkout instead of pulling them.
-- Running it again replaces the sample reviews and keeps changed settings.
-- Pull request and file links lead to made-up numbers and files, so they may not exist on GitHub.
-- Remove everything with `docker compose -p quickpr-demo down -v`.
+- Links on sample reviews lead to made-up pull requests and files, so they may not exist on GitHub.
 
 ## Sign-in
 
@@ -213,7 +216,7 @@ Open http://localhost:8080 and sign in. The dashboard lists the repositories whe
 Granting the app access to a repository happens on GitHub, so the dashboard sends you there (FR-2).
 
 - **Add repositories** opens the app's install page in a popup. The API reads its address once from `GET /app`, signed in as the app (`GET /api/app/install-url`).
-- **Manage**, next to each account, opens that installation's settings in a popup, to add or remove repositories.
+- **Manage on GitHub**, next to each account, opens that installation's settings in a popup, to add or remove repositories.
 - After you save, GitHub sends the popup to the Setup URL, `/github/setup`. That page tells the dashboard over a same-origin `BroadcastChannel` and closes itself. The dashboard reloads the list, says that access was updated and highlights new repositories. It also reloads when its tab regains focus, in case the popup was closed some other way. The setup page ignores the `installation_id` GitHub adds, so a forged link can only trigger a reload.
 
 GitHub also sends `installation` and `installation_repositories` webhooks (FR-3). For a new installation or added repositories, the API saves each repository with the installation's ID, which the worker uses to sign in for that repository. Removed repositories and deleted installations are kept in the database, because their reviews and findings refer to them.
