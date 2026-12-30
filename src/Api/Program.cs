@@ -8,6 +8,8 @@ using QuickPR.Infrastructure.Features.Repositories.GetRepositorySettings;
 using QuickPR.Infrastructure.Features.Repositories.ListRepositories;
 using QuickPR.Infrastructure.Features.Repositories.RecordInstalledRepositories;
 using QuickPR.Infrastructure.Features.Repositories.UpdateRepositorySettings;
+using QuickPR.Infrastructure.Features.Reviews.GetReview;
+using QuickPR.Infrastructure.Features.Reviews.GiveFeedback;
 using QuickPR.Infrastructure.Features.Reviews.ListReviews;
 using QuickPR.Infrastructure.Features.Reviews.QueueReview;
 using QuickPR.Infrastructure.Features.Reviews.WatchReviews;
@@ -37,6 +39,8 @@ builder.Services
     .AddGetRepositorySettings()
     .AddUpdateRepositorySettings()
     .AddListReviews()
+    .AddGetReview()
+    .AddGiveFeedback()
     .AddWatchReviews()
     .AddHostedService<ReviewProgressRelay>();
 builder.Services.AddGitHubAuthentication(builder.Configuration);

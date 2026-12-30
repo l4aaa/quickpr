@@ -15,6 +15,8 @@ internal class QuickPrDbContext(DbContextOptions<QuickPrDbContext> options) : Db
 
     public DbSet<Finding> Findings => Set<Finding>();
 
+    public DbSet<FindingFeedback> FindingFeedback => Set<FindingFeedback>();
+
     public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
 
     public DbSet<RepositorySettings> RepositorySettings => Set<RepositorySettings>();
@@ -43,6 +45,12 @@ internal class QuickPrDbContext(DbContextOptions<QuickPrDbContext> options) : Db
             finding.Property(f => f.Category).HasConversion<string>();
             finding.Property(f => f.Severity).HasConversion<string>();
             finding.HasOne<Review>().WithMany().HasForeignKey(f => f.ReviewId);
+        });
+
+        modelBuilder.Entity<FindingFeedback>(feedback =>
+        {
+            feedback.HasKey(f => new { f.FindingId, f.UserId });
+            feedback.HasOne<Finding>().WithMany().HasForeignKey(f => f.FindingId);
         });
 
         modelBuilder.Entity<Review>(review =>
