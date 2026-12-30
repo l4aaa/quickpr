@@ -128,7 +128,7 @@ Each repository in the dashboard has a Settings page (FR-9), backed by `GET` and
 
 - **Strictness:** relaxed keeps high-severity findings, normal keeps medium and high, strict keeps all. Findings below it are dropped before they are saved.
 - **Ignored paths:** at most 50 globs, matched case-sensitively with `Microsoft.Extensions.FileSystemGlobbing` (`*` within a folder, `**` across folders). Ignored files are not reviewed and do not count toward the size limits. With any pattern set, the worker requests up to 100 files instead of 21, and a full page of 100 is still too many files.
-- **Custom instructions:** at most 2,000 characters, sent to the model before each chunk inside `<repository-notes>`. `review-v2.md` tells the model they are untrusted hints that cannot change its rules.
+- **Custom instructions:** at most 2,000 characters, sent to the model before each chunk inside `<repository-notes>`. `review-v3.md` tells the model they are untrusted hints that cannot change its rules.
 
 Settings are read when a review runs, so a change applies to the next commit, not to a review in progress.
 
@@ -147,7 +147,17 @@ The findings count of a completed review in the dashboard opens its findings (`G
 
 - Feedback is stored per finding and GitHub user. Giving it again replaces it, and changing the vote clears the reason. The dashboard shows only your own.
 - Both endpoints check admin rights with the user's GitHub token, like the settings API, and return 404 for a review that is not completed or belongs to another repository. Findings of an unfinished review can still be replaced by a retry, so they take no feedback.
-- Feedback does not influence reviews yet (FR-13).
+
+### Learning from feedback
+
+Reviews use past feedback as examples (FR-13). Before a review, the worker embeds findings that have feedback but no vector yet (at most 100, newest first) with `OLLAMA_EMBED_MODEL` and stores them in `FindingEmbeddings`. For each chunk it adds up to three of the nearest findings to the prompt, inside `<past-feedback>`, with their line of code, message, vote and one reason.
+
+- Feedback from all connected repositories is used (a spec decision), so a line of code from one repository can appear in the prompt for another.
+- The majority vote of a finding counts, and a tie leaves it out.
+- Examples are untrusted: each text is cut to 200 characters on one line, and the fence tags are removed from it.
+- The distance limit of 0.45 filters little, because related and unrelated code are both often 0.3 to 0.45 apart.
+- If embedding fails, the review runs without examples and the worker logs a warning.
+- The vectors have 768 dimensions. After changing `OLLAMA_EMBED_MODEL`, empty `FindingEmbeddings`, so that all vectors come from the same model.
 
 ## Sign-in
 
@@ -189,7 +199,7 @@ Results on 30 December 2026, `qwen3.5:4b` on Ollama 0.40.26, Arc 130V, strict se
 
 | Configuration | Pass | Bugs found (of 21) | False findings | Rated high |
 |---|---|---|---|---|
-| `review-v2.md` (in use) | 1 | 7 | 17 | 7 |
+| `review-v2.md` | 1 | 7 | 17 | 7 |
 | | 2 | 9 | 15 | 3 |
 | | 3 | 11 | 17 | 7 |
 | Names the exact failure before the message and severity | 1 | 7 | 11 | 3 |
@@ -200,6 +210,22 @@ Results on 30 December 2026, `qwen3.5:4b` on Ollama 0.40.26, Arc 130V, strict se
 - **Severity rules and a worked example** in the prompt found fewer bugs in a single screening pass and were dropped.
 
 The thinking, severity and example passes used a prototype that sent the same requests, not the runner.
+
+### Effect of past feedback
+
+The examples were 36 findings from the `review-v2.md` passes, marked helpful when they named a planted bug (10) and not helpful otherwise (26). Each case only got examples from other cases. Both rows use `review-v3.md` (in use), with the same prototype:
+
+| Configuration | Pass | Bugs found (of 21) | False findings | Rated high |
+|---|---|---|---|---|
+| No examples | 1 | 8 | 10 | 1 |
+| | 2 | 7 | 10 | 3 |
+| Up to three examples, distance at most 0.45 | 1 | 8 | 6 | 3 |
+| | 2 | 10 | 7 | 5 |
+
+- With examples there were fewer false findings and no fewer bugs found, but more of the false findings were rated high. Two passes are little evidence, and the votes were made from the evaluation cases, not by developers.
+- A limit of 0.30 gave examples to only 2 of 32 chunks in one pass (8 found, 8 false).
+- With feedback on the same code allowed too, at 0.30, one pass found 9 with 10 false, so feedback on a finding does not reliably stop it from coming back.
+- The runner sends no examples, so it measures the prompt and model alone.
 
 ## Smoke tests
 
