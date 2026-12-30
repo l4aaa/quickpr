@@ -168,6 +168,15 @@ The findings count of a completed review in the dashboard opens its findings (`G
 - Feedback is stored per finding and GitHub user. Giving it again replaces it, and changing the vote clears the reason. The dashboard shows only your own.
 - Both endpoints check admin rights with the user's GitHub token, like the settings API, and return 404 for a review that is not completed or belongs to another repository. Findings of an unfinished review can still be replaced by a retry, so they take no feedback.
 
+### Statistics
+
+Each repository has a Statistics page (FR-14), backed by `GET /api/repositories/{id}/statistics`, with the same admin check. It covers the current week and the 11 before it. Weeks start on Monday, in UTC, and a review counts in the week it finished.
+
+- Per week: completed, skipped and failed reviews, the average duration of completed ones, and the helpful and not helpful votes on their findings. For the whole period: findings of completed reviews by category and severity.
+- Votes have no date of their own, so they count in the week of the review they are about. The chart shows whether later reviews got better, not when people voted.
+- Every user's vote counts, so a finding with two votes counts twice.
+- A finished review that is run again moves to the week it finishes in.
+
 ### Learning from feedback
 
 Reviews use past feedback as examples (FR-13). Before a review, the worker embeds findings that have feedback but no vector yet (at most 100, newest first) with `OLLAMA_EMBED_MODEL` and stores them in `FindingEmbeddings`. For each chunk it adds up to three of the nearest findings to the prompt, inside `<past-feedback>`, with their line of code, message, vote and one reason.

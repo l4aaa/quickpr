@@ -2,6 +2,7 @@ import { type HubConnection, HubConnectionBuilder } from '@microsoft/signalr'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { getOrSignedOut, HttpError } from '../api.ts'
+import { formatSeconds } from './format.ts'
 import type { Repository } from './RepositoryList.tsx'
 
 type ReviewStatus = 'pending' | 'queued' | 'running' | 'completed' | 'skipped' | 'failed'
@@ -50,8 +51,7 @@ function duration(review: Review): string {
   if (!review.startedAt || !review.finishedAt) {
     return '–'
   }
-  const seconds = Math.round((Date.parse(review.finishedAt) - Date.parse(review.startedAt)) / 1000)
-  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`
+  return formatSeconds(Math.round((Date.parse(review.finishedAt) - Date.parse(review.startedAt)) / 1000))
 }
 
 function statusText(review: Review, progress?: Progress): string {
@@ -122,6 +122,7 @@ export function RepositoryReviews({ repository }: { repository: Repository }) {
     <section>
       <p className="links">
         <Link to="/">← Repositories</Link>
+        <Link to={`/repositories/${repository.id}/statistics`}>Statistics</Link>
         <Link to={`/repositories/${repository.id}/settings`}>Settings</Link>
       </p>
       <div className="title">
