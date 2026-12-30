@@ -23,7 +23,7 @@ export function RepositoryList({ installations, added }: { installations: Instal
   return installations.map((installation) => (
     <section key={installation.id} className="installation">
       <div className="heading">
-        <h3>{installation.account}</h3>
+        <h2>{installation.account}</h2>
         <a
           href={installation.manageUrl}
           onClick={(event) => {

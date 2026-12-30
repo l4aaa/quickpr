@@ -123,18 +123,18 @@ export function ReviewFindings({ repository }: { repository: Repository }) {
       {!review && !error && <p>Loading…</p>}
       {review && (
         <>
-          <h2>
+          <h1>
             <a href={`${repository.url}/pull/${review.pullRequestNumber}`}>
               #{review.pullRequestNumber} {review.pullRequestTitle}
             </a>
-          </h2>
+          </h1>
           {review.findings.length === 0 && <p>No findings in this review.</p>}
           <ul className="findings">
             {review.findings.map((finding) => (
               <li key={finding.id}>
-                <h3>
+                <h2>
                   {finding.category}, {finding.severity} severity
-                </h3>
+                </h2>
                 <a
                   href={`${repository.url}/blob/${review.headSha}/${finding.path.split('/').map(encodeURIComponent).join('/')}#L${finding.line}`}
                 >

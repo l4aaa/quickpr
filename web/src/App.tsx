@@ -1,9 +1,10 @@
 import { type ComponentType, useCallback, useEffect, useRef, useState } from 'react'
-import { Navigate, Route, Routes, useParams } from 'react-router'
+import { Link, Navigate, Route, Routes, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { getOrSignedOut } from './api.ts'
 import { SignIn } from './auth/SignIn.tsx'
 import { SignOutButton } from './auth/SignOutButton.tsx'
+import { Mark } from './Mark.tsx'
 import { AddRepositoriesButton } from './repositories/RepositoryAccess.tsx'
 import { onAccessUpdated } from './repositories/githubPopup.ts'
 import { type Installation, type Repository, RepositoryList } from './repositories/RepositoryList.tsx'
@@ -105,53 +106,60 @@ function App() {
   const repositories = state.status === 'ready' ? repositoriesOf(state.installations) : []
 
   return (
-    <main>
-      <header>
-        <h1>QuickPR</h1>
-        {'login' in state && state.login && (
-          <div className="account">
-            <span>{state.login}</span>
-            <SignOutButton />
-          </div>
-        )}
+    <>
+      <header className="app-bar">
+        <div className="app-bar-content">
+          <Link className="brand" to="/">
+            <Mark />
+            QuickPR
+          </Link>
+          {'login' in state && state.login && (
+            <>
+              <span>{state.login}</span>
+              <SignOutButton />
+            </>
+          )}
+        </div>
       </header>
-      {state.status === 'loading' && <p>Loading…</p>}
-      {state.status === 'signedOut' && <SignIn />}
-      {state.status === 'failed' && <p role="alert">Something went wrong. Reload to try again.</p>}
-      {state.status === 'ready' && (
-        <Routes>
-          <Route
-            path="/"
-            element={
-              <section>
-                <div className="heading">
-                  <h2>Your repositories</h2>
-                  <AddRepositoriesButton />
-                </div>
-                <RepositoryList installations={state.installations} added={state.added} />
-              </section>
-            }
-          />
-          <Route
-            path="/repositories/:id"
-            element={<RepositoryPage repositories={repositories} page={RepositoryReviews} />}
-          />
-          <Route
-            path="/repositories/:id/reviews/:reviewId"
-            element={<RepositoryPage repositories={repositories} page={ReviewFindings} />}
-          />
-          <Route
-            path="/repositories/:id/statistics"
-            element={<RepositoryPage repositories={repositories} page={RepositoryStatistics} />}
-          />
-          <Route
-            path="/repositories/:id/settings"
-            element={<RepositoryPage repositories={repositories} page={RepositorySettings} />}
-          />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      )}
-    </main>
+      <main>
+        {state.status === 'loading' && <p>Loading…</p>}
+        {state.status === 'signedOut' && <SignIn />}
+        {state.status === 'failed' && <p role="alert">Something went wrong. Reload to try again.</p>}
+        {state.status === 'ready' && (
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <section>
+                  <div className="heading">
+                    <h1>Your repositories</h1>
+                    <AddRepositoriesButton />
+                  </div>
+                  <RepositoryList installations={state.installations} added={state.added} />
+                </section>
+              }
+            />
+            <Route
+              path="/repositories/:id"
+              element={<RepositoryPage repositories={repositories} page={RepositoryReviews} />}
+            />
+            <Route
+              path="/repositories/:id/reviews/:reviewId"
+              element={<RepositoryPage repositories={repositories} page={ReviewFindings} />}
+            />
+            <Route
+              path="/repositories/:id/statistics"
+              element={<RepositoryPage repositories={repositories} page={RepositoryStatistics} />}
+            />
+            <Route
+              path="/repositories/:id/settings"
+              element={<RepositoryPage repositories={repositories} page={RepositorySettings} />}
+            />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        )}
+      </main>
+    </>
   )
 }
 
