@@ -1,20 +1,11 @@
 BEGIN;
 
-DELETE FROM "FindingFeedback" WHERE "FindingId" IN (
-    SELECT finding."Id" FROM "Findings" finding
-    JOIN "Reviews" review ON review."Id" = finding."ReviewId"
-    WHERE review."PullRequestId" < 0);
-DELETE FROM "Findings" WHERE "ReviewId" IN (SELECT "Id" FROM "Reviews" WHERE "PullRequestId" < 0);
-DELETE FROM "Reviews" WHERE "PullRequestId" < 0;
-DELETE FROM "PullRequests" WHERE "Id" < 0;
-
 INSERT INTO "Repositories" ("Id", "FullName", "InstallationId")
 VALUES (:repository_id, :'repository', 0)
 ON CONFLICT ("Id") DO NOTHING;
 
 INSERT INTO "RepositorySettings" ("RepositoryId", "Strictness", "IgnoredPaths", "CustomInstructions")
-VALUES (:repository_id, 'Strict', ARRAY['**/*.lock', 'docs/**'], 'Prices are in cents. Focus on security in src/auth.')
-ON CONFLICT ("RepositoryId") DO NOTHING;
+VALUES (:repository_id, 'Strict', ARRAY['**/*.lock', 'docs/**'], 'Prices are in cents. Focus on security in src/auth.');
 
 INSERT INTO "PullRequests" ("Id", "RepositoryId", "Number", "Title")
 SELECT -number, :repository_id, number, (ARRAY[
