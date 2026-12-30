@@ -274,7 +274,7 @@ The examples were 36 findings from the `review-v2.md` passes, marked helpful whe
 
 ## Smoke tests
 
-M1's smoke-test set is five pull requests in the private `l4aaa/quickpr-playground` repository, each on its own `sample/*` branch with planted bugs. Run them one at a time, so each time measures one review and no queue. Keep titles and descriptions in plain ASCII until #69 is settled.
+M1's smoke-test set is five pull requests in the private `l4aaa/quickpr-playground` repository, each on its own `sample/*` branch with planted bugs. Run them one at a time, so each time measures one review and no queue.
 
 Results on 8 December 2026, images from `main` at `d264373`, `qwen3.5:4b` with `review-v2.md` on Ollama 0.40.21, 100% on an Arc 130V GPU. Times run from the webhook reaching the API to the review or comment appearing on GitHub.
 
