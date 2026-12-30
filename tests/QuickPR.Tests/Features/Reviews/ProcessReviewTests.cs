@@ -162,6 +162,23 @@ public class ProcessReviewTests(ApiFixture api) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Waiting_for_a_GitHub_rate_limit_does_not_use_up_attempts()
+    {
+        var reviewId = await GivenReview(ReviewStatus.Queued);
+        _pipeline.OnRun = run => run <= 4 ? throw new GitHubRateLimitedException() : Task.CompletedTask;
+
+        await using (var worker = await StartWorker())
+        {
+            await Send(reviewId);
+            await Eventually(async () => await Status(reviewId) == ReviewStatus.Completed);
+        }
+
+        Assert.Equal(5, _pipeline.Runs);
+        Assert.Empty(_check.Completed);
+        await AssertQueuesEmpty();
+    }
+
+    [Fact]
     public async Task The_last_failed_attempt_fails_the_review_and_dead_letters_the_job()
     {
         var reviewId = await GivenReview(ReviewStatus.Queued);

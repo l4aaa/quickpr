@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using QuickPR.Application.Features.Reviews.ProcessReview;
 using QuickPR.Application.Features.Reviews.ProcessReview.Analyzing;
+using QuickPR.Application.Features.Reviews.Shared;
 using QuickPR.Domain.PullRequests;
 using QuickPR.Domain.Repositories;
 using QuickPR.Domain.Reviews;
@@ -135,6 +136,68 @@ public class PublishReviewTests(ApiFixture api) : IAsyncLifetime
         Assert.Null(await Run());
 
         Assert.Single(_gitHub.Posted);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden, "API rate limit exceeded", "x-ratelimit-reset", 1800, 1800)]
+    [InlineData(HttpStatusCode.TooManyRequests, "API rate limit exceeded", "x-ratelimit-reset", 1800, 1800)]
+    [InlineData(HttpStatusCode.Forbidden, "You have exceeded a secondary rate limit", "retry-after", 120, 120)]
+    [InlineData(HttpStatusCode.Forbidden, "You have exceeded a secondary rate limit", null, 0, 60)]
+    [InlineData(HttpStatusCode.TooManyRequests, "Too many requests", null, 0, 60)]
+    public async Task A_rate_limit_stops_all_calls_until_it_is_over(
+        HttpStatusCode status, string message, string? header, int seconds, int expectedWait)
+    {
+        _gitHub.Limit = () => Limited(status, message, header, seconds);
+        await Assert.ThrowsAsync<GitHubRateLimitedException>(Run);
+        var redis = _host.Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase();
+        var wait = await redis.KeyTimeToLiveAsync($"github-rate-limit:{_id}");
+        Assert.InRange(wait!.Value.TotalSeconds, expectedWait - 10, expectedWait);
+
+        _gitHub.Limit = null;
+        var requests = _gitHub.Requests;
+        await Assert.ThrowsAsync<GitHubRateLimitedException>(Run);
+        Assert.Equal(requests, _gitHub.Requests);
+
+        await redis.KeyDeleteAsync($"github-rate-limit:{_id}");
+        Assert.Null(await Run());
+        Assert.Single(_gitHub.Posted);
+    }
+
+    [Fact]
+    public async Task A_rate_limit_after_posting_does_not_post_twice_and_still_completes_the_check()
+    {
+        _gitHub.OnPosted = () => _gitHub.Limit =
+            () => Limited(HttpStatusCode.Forbidden, "You have exceeded a secondary rate limit", "retry-after", 60);
+        await Assert.ThrowsAsync<GitHubRateLimitedException>(Run);
+        Assert.Equal("in_progress", Assert.Single(_gitHub.Checks).Status);
+
+        _gitHub.Limit = null;
+        _gitHub.ExistingReviews.Add(Assert.Single(_gitHub.Posted).GetProperty("body").GetString()!);
+        await _host.Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase()
+            .KeyDeleteAsync($"github-rate-limit:{_id}");
+        await Run();
+
+        Assert.Single(_gitHub.Posted);
+        Assert.Equal("completed", Assert.Single(_gitHub.Checks).Status);
+    }
+
+    private static HttpResponseMessage Limited(HttpStatusCode status, string message, string? header, int seconds)
+    {
+        var response = new HttpResponseMessage(status)
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new { message }), Encoding.UTF8, "application/json")
+        };
+        if (header == "x-ratelimit-reset")
+        {
+            response.Headers.Add("x-ratelimit-remaining", "0");
+            response.Headers.Add(header, DateTimeOffset.UtcNow.AddSeconds(seconds).ToUnixTimeSeconds().ToString());
+        }
+        else if (header is not null)
+        {
+            response.Headers.Add(header, seconds.ToString());
+        }
+
+        return response;
     }
 
     [Theory]
@@ -382,9 +445,21 @@ public class PublishReviewTests(ApiFixture api) : IAsyncLifetime
 
         public bool ForbidChecks { get; set; }
 
+        public Func<HttpResponseMessage>? Limit { get; set; }
+
+        public Action OnPosted { get; set; } = () => { };
+
+        public int Requests { get; private set; }
+
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            Requests++;
+            if (Limit is not null)
+            {
+                return Limit();
+            }
+
             if (request.Headers.Authorization?.Parameter != Token)
             {
                 return Respond(HttpStatusCode.Unauthorized, new { message = "Bad credentials" });
@@ -430,6 +505,7 @@ public class PublishReviewTests(ApiFixture api) : IAsyncLifetime
                 }
 
                 Posted.Add(body);
+                OnPosted();
                 return Respond(HttpStatusCode.OK, new { id = 99 });
             }
 

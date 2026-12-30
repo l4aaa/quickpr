@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using QuickPR.Application.Features.Reviews.FailReview;
 using QuickPR.Application.Features.Reviews.ProcessReview;
+using QuickPR.Application.Features.Reviews.Shared;
 using QuickPR.Infrastructure;
 using QuickPR.Infrastructure.Messaging;
 using RabbitMQ.Client;
@@ -84,8 +85,9 @@ public class ReviewJobConsumer(
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(exception, "Review {ReviewId} failed on attempt {Attempt}", command.ReviewId, attempt);
-            if (attempt < retryPolicy.MaxAttempts
-                && await TryPublish(ReviewQueues.Retry, body, attempt + 1, retryPolicy.Delay, cancellationToken))
+            var nextAttempt = exception is GitHubRateLimitedException ? attempt : attempt + 1;
+            if (nextAttempt <= retryPolicy.MaxAttempts
+                && await TryPublish(ReviewQueues.Retry, body, nextAttempt, retryPolicy.Delay, cancellationToken))
             {
                 return;
             }

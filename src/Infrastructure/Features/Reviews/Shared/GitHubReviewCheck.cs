@@ -57,7 +57,8 @@ internal class GitHubReviewCheck(
                 return true;
             }, cancellationToken);
         }
-        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (exception is not GitHubRateLimitedException
+                                          && !cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(exception, "Could not update the check run of review {ReviewId}", reviewId);
         }
