@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Octokit;
 using Octokit.Internal;
+using QuickPR.Application.Features.Reviews.Shared;
 using StackExchange.Redis;
 
 namespace QuickPR.Infrastructure.GitHub;
@@ -14,16 +15,26 @@ internal class GitHubInstallations(
 
     public async Task<T> Execute<T>(long installationId, Func<IGitHubClient, Task<T>> call, CancellationToken cancellationToken)
     {
-        var token = await GetToken(installationId, cancellationToken);
-        using var http = CreateHttp(cancellationToken);
+        if (await redis.GetDatabase().KeyExistsAsync(RateLimitKey(installationId)))
+        {
+            throw new GitHubRateLimitedException();
+        }
+
         try
         {
+            var token = await GetToken(installationId, cancellationToken);
+            using var http = CreateHttp(cancellationToken);
             return await call(CreateClient(new Credentials(token), http));
         }
         catch (AuthorizationException)
         {
             await redis.GetDatabase().KeyDeleteAsync(CacheKey(installationId));
             throw;
+        }
+        catch (ApiException exception) when (GitHubRateLimit.WaitAfter(exception, DateTimeOffset.UtcNow) is { } wait)
+        {
+            await redis.GetDatabase().StringSetAsync(RateLimitKey(installationId), "limited", wait);
+            throw new GitHubRateLimitedException(exception);
         }
     }
 
@@ -61,6 +72,8 @@ internal class GitHubInstallations(
             new SimpleJsonSerializer()));
 
     private static string CacheKey(long installationId) => $"github-installation-token:{installationId}";
+
+    private static string RateLimitKey(long installationId) => $"github-rate-limit:{installationId}";
 
     private sealed class CallHandler(HttpMessageHandler shared, CancellationToken callCancellation)
         : DelegatingHandler(shared)
