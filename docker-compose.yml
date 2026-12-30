@@ -2,7 +2,7 @@ x-app-env: &app-env
   ConnectionStrings__Postgres: Host=postgres;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
   ConnectionStrings__Redis: redis:6379
   ConnectionStrings__RabbitMq: amqp://${RABBITMQ_DEFAULT_USER}:${RABBITMQ_DEFAULT_PASS}@rabbitmq:5672
-  Ollama__BaseUrl: http://host.docker.internal:11434
+  Ollama__BaseUrl: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
   Ollama__ReviewModel: ${OLLAMA_REVIEW_MODEL}
   Ollama__EmbedModel: ${OLLAMA_EMBED_MODEL}
   GitHub__AppId: ${GITHUB_APP_ID}

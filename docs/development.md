@@ -29,6 +29,24 @@ Copy `.env.example` to `.env`. `.env` is gitignored and must never be committed.
 | `GITHUB_WEBHOOK_SECRET` | Secret entered in the app's webhook settings |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | OAuth credentials of the app, used for sign-in |
 | `SMEE_URL` | Your smee.io channel URL, see below |
+| `OLLAMA_BASE_URL` | Optional: address of Ollama on another machine, see below. Without it, Ollama on this machine is used |
+
+## Ollama on another machine
+
+Reviews can use the GPU of another machine, such as a desktop, while the stack runs on this one.
+
+On the machine with the GPU (Windows):
+
+1. Install Ollama, set the Windows user environment variable `OLLAMA_HOST` to `0.0.0.0`, then quit and reopen Ollama. Without it, Ollama only answers its own machine.
+2. Open port 11434 to this machine only, from an administrator PowerShell. If Windows already has an inbound rule for Ollama, for example from its network access prompt, remove or disable that rule, because it can allow other addresses too.
+
+```powershell
+New-NetFirewallRule -DisplayName "Ollama for QuickPR" -Direction Inbound -Protocol TCP -LocalPort 11434 -RemoteAddress <address of the machine running QuickPR> -Action Allow
+```
+
+On this machine, set `OLLAMA_BASE_URL=http://<address of the GPU machine>:11434` and run `start.ps1`, which checks that address and pulls missing models there. The worker uses the same address. This machine still needs the `ollama` command, but not a running Ollama or the models.
+
+Ollama has no login and diffs travel unencrypted, so use this only on a network you trust and never forward the port to the internet. Keep the GPU machine awake and its address fixed: reviews fail after their retries while it can't be reached.
 
 ## Review model
 

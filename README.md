@@ -22,7 +22,7 @@ cp .env.example .env
 pwsh ./start.ps1
 ```
 
-`start.ps1` checks that Ollama is running, pulls the review and embedding models named in `.env` if Ollama doesn't have them yet, pulls the images published from `main` (`ghcr.io/l4aaa/quickpr-{api,worker,web}:latest`) and runs `docker compose up`. Arguments replace `up`, for example `pwsh ./start.ps1 up -d` or `pwsh ./start.ps1 down`. To run your own changes, build the images from your checkout with `pwsh ./start.ps1 up --build`; the next start without `--build` pulls the published images again. Plain `docker compose up` also works once Ollama is running with both models pulled.
+`start.ps1` checks that Ollama is running (here or [on another machine](docs/development.md#ollama-on-another-machine)), pulls the review and embedding models named in `.env` if Ollama doesn't have them yet, pulls the images published from `main` (`ghcr.io/l4aaa/quickpr-{api,worker,web}:latest`) and runs `docker compose up`. Arguments replace `up`, for example `pwsh ./start.ps1 up -d` or `pwsh ./start.ps1 down`. To run your own changes, build the images from your checkout with `pwsh ./start.ps1 up --build`; the next start without `--build` pulls the published images again. Plain `docker compose up` also works once Ollama is running with both models pulled.
 
 The dashboard is served on http://localhost:8080 and the RabbitMQ management UI on http://localhost:15672.
 
