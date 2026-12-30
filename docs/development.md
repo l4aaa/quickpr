@@ -94,6 +94,15 @@ While the stack is up, anything posted to the channel reaches the API, which onl
 
 The consumer takes one job at a time from `review.requested` and acknowledges it after the result is saved. A failed job waits a minute in `review.retry` and returns to `review.requested`, for at most three attempts. After the last attempt, or if the message is malformed, it goes to `review.dead`. If the worker cannot publish the job to `review.retry`, it fails the review right away instead of running it again; if it cannot publish to `review.dead`, it logs the job and drops it. To replay a dead job, move it back to `review.requested` in the RabbitMQ UI. If RabbitMQ closes the worker's channel or connection, the worker stops with an error and Compose restarts it (`restart: unless-stopped`); its unacknowledged job is redelivered. When the worker starts, it queues again every review still `Pending`, such as one whose webhook failed while RabbitMQ was down.
 
+### GitHub rate limits
+
+When GitHub limits an installation (403 or 429), the worker stores that in Redis as `github-rate-limit:<installation id>` until the limit is over: for `retry-after`, else until `x-ratelimit-reset`, else for a minute. Until then it sends GitHub nothing for that installation.
+
+- The job waits in `review.retry` like a failed one, but the attempt does not count. It is tried again every minute, so it continues within about a minute after the limit ends. All jobs wait equally long because RabbitMQ only releases expired messages from the front of a queue.
+- The review stays `Running` in the dashboard and its check run stays in progress.
+- A review limited after the model has run but before it is posted runs the model again.
+- This covers the worker. The dashboard's calls with a user's own token are not covered.
+
 ## Fetching pull requests
 
 The worker side signs in as the GitHub App (`GitHub__AppId` and the mounted key) and caches each installation token in Redis until shortly before it expires. A review is marked `Skipped`, with a reason, if the pull request is closed, has a newer commit, is a draft, was opened by a bot, changes more than 20 files or 800 lines, or has no patch to review. The API queues draft and bot pull requests like any other, so the worker can explain the skip. Removed files count toward the file limit but not the line limit. Files without a patch count toward both but are not reviewed. The worker requests at most 21 files from GitHub, one more than the limit, in a single call.
