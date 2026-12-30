@@ -26,6 +26,8 @@ pwsh ./start.ps1
 
 The dashboard is served on http://localhost:8080 and the RabbitMQ management UI on http://localhost:15672.
 
+To look around without waiting for reviews, start a separate stack with [sample data](docs/development.md#demo-data): `pwsh ./demo.ps1 <owner>/<repository>`.
+
 Run the tests (Docker must be running) and the web dev server:
 
 ```sh
