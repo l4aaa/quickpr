@@ -1,8 +1,8 @@
 import { Select } from '@base-ui/react/select'
 import { type FormEvent, useEffect, useState } from 'react'
-import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { getOrSignedOut, HttpError, putOrSignedOut } from '../api.ts'
+import { RepositoryHeader } from './RepositoryHeader.tsx'
 import type { Repository } from './RepositoryList.tsx'
 
 type Strictness = 'relaxed' | 'normal' | 'strict'
@@ -96,10 +96,7 @@ export function RepositorySettings({ repository }: { repository: Repository }) {
 
   return (
     <section>
-      <p>
-        <Link to="/">← Repositories</Link>
-      </p>
-      <h1>{repository.fullName} settings</h1>
+      <RepositoryHeader repository={repository} />
       {status === 'loading' && <p>Loading…</p>}
       {form && (
         <form className="settings" onSubmit={save}>

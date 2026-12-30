@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
 import { getOrSignedOut, HttpError } from '../api.ts'
 import { formatSeconds, formatWeek } from './format.ts'
+import { RepositoryHeader } from './RepositoryHeader.tsx'
 import type { Repository } from './RepositoryList.tsx'
 import { type Series, WeekChart } from './WeekChart.tsx'
 
@@ -205,10 +205,7 @@ export function RepositoryStatistics({ repository }: { repository: Repository })
 
   return (
     <section>
-      <p>
-        <Link to={`/repositories/${repository.id}`}>← Reviews</Link>
-      </p>
-      <h1>{repository.fullName} statistics</h1>
+      <RepositoryHeader repository={repository} />
       {error && <p role="alert">{error}</p>}
       {!statistics && !error && <p>Loading…</p>}
       {statistics && <StatisticsView statistics={statistics} />}

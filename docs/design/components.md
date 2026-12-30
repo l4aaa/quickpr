@@ -36,7 +36,7 @@ The line of code is the largest block, because it is the evidence. Order inside 
 
 Shows the review that is running now, one segment per part.
 
-Place it above the review list and remove it when the review ends. Provide the parts done and the total. Before the total is known, show the status label alone. It is a `role="status"` region.
+Place it above the review list and remove it when the review ends. Provide the parts done and the total. Before the total is known, leave out the segments. The strip counts seconds, so it is not a live region: a visually hidden `role="status"` line announces each change of the review instead.
 
 ### ReviewList
 
