@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <None Include="Evaluation\Cases\*.diff" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\demo.sql" Link="demo.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
