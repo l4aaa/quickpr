@@ -1,44 +1,16 @@
 import { type HubConnection, HubConnectionBuilder } from '@microsoft/signalr'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
 import { getOrSignedOut, HttpError } from '../api.ts'
-import { formatSeconds } from './format.ts'
+import { ErrorMessage, Loading } from '../Messages.tsx'
+import { LiveReview } from './LiveReview.tsx'
+import { RepositoryHeader } from './RepositoryHeader.tsx'
 import type { Repository } from './RepositoryList.tsx'
-
-type ReviewStatus = 'pending' | 'queued' | 'running' | 'completed' | 'skipped' | 'failed'
-
-type Review = {
-  id: string
-  pullRequestNumber: number
-  pullRequestTitle: string
-  headSha: string
-  status: ReviewStatus
-  skipReason: string | null
-  findings: number
-  startedAt: string | null
-  finishedAt: string | null
-}
-
-type Progress = {
-  reviewId: string
-  status: ReviewStatus
-  chunksDone: number | null
-  chunks: number | null
-}
+import { type Progress, type Review, statusText } from './review.ts'
+import { ReviewTable } from './ReviewTable.tsx'
 
 type Status = 'loading' | 'ready' | 'forbidden' | 'failed'
 
 type Connection = 'connecting' | 'live' | 'reconnecting' | 'offline'
-
-const skipReasons: Record<string, string> = {
-  closed: 'closed',
-  outdated: 'newer commit',
-  tooManyFiles: 'too many files',
-  tooManyLines: 'too many lines',
-  nothingToReview: 'nothing to review',
-  draft: 'draft',
-  byBot: 'opened by a bot',
-}
 
 const connectionLabels: Record<Connection, string> = {
   connecting: 'Connecting…',
@@ -47,26 +19,10 @@ const connectionLabels: Record<Connection, string> = {
   offline: 'Not live. Reload to try again.',
 }
 
-function duration(review: Review): string {
-  if (!review.startedAt || !review.finishedAt) {
-    return '–'
-  }
-  return formatSeconds(Math.round((Date.parse(review.finishedAt) - Date.parse(review.startedAt)) / 1000))
-}
-
-function statusText(review: Review, progress?: Progress): string {
-  if (review.status === 'running' && progress?.chunks) {
-    return `reviewing part ${Math.min(progress.chunksDone! + 1, progress.chunks)} of ${progress.chunks}`
-  }
-  if (review.status === 'skipped' && review.skipReason) {
-    return `skipped: ${skipReasons[review.skipReason] ?? review.skipReason}`
-  }
-  return review.status
-}
-
 export function RepositoryReviews({ repository }: { repository: Repository }) {
   const [reviews, setReviews] = useState<Review[]>([])
   const [progress, setProgress] = useState<Record<string, Progress>>({})
+  const [updatedId, setUpdatedId] = useState<string>()
   const [status, setStatus] = useState<Status>('loading')
   const [connection, setConnection] = useState<Connection>('connecting')
 
@@ -95,6 +51,7 @@ export function RepositoryReviews({ repository }: { repository: Repository }) {
     }
 
     hub.on('progress', (event: Progress) => {
+      setUpdatedId(event.reviewId)
       setProgress((current) => ({ ...current, [event.reviewId]: event }))
       if (event.chunks === null) {
         void load()
@@ -118,61 +75,33 @@ export function RepositoryReviews({ repository }: { repository: Repository }) {
     }
   }, [repository.id])
 
+  const running = reviews.filter((review) => review.status === 'running')
+  const others = reviews.filter((review) => review.status !== 'running')
+  const updated = reviews.find((review) => review.id === updatedId)
+
   return (
     <section>
-      <p className="links">
-        <Link to="/">← Repositories</Link>
-        <Link to={`/repositories/${repository.id}/statistics`}>Statistics</Link>
-        <Link to={`/repositories/${repository.id}/settings`}>Settings</Link>
-      </p>
-      <div className="title">
-        <h1>{repository.fullName} reviews</h1>
+      <RepositoryHeader repository={repository}>
         {status === 'ready' && <span className={`connection ${connection}`}>{connectionLabels[connection]}</span>}
-      </div>
-      {status === 'loading' && <p>Loading…</p>}
-      {status === 'forbidden' && (
-        <p role="alert">You need admin rights on this repository to see its reviews.</p>
+      </RepositoryHeader>
+      <p className="visually-hidden" role="status">
+        {updated && `#${updated.pullRequestNumber}: ${statusText(updated, progress[updated.id])}`}
+      </p>
+      {status === 'loading' && <Loading what="reviews" />}
+      {status === 'forbidden' && <ErrorMessage text="You need admin rights on this repository to see its reviews." />}
+      {status === 'failed' && (
+        <ErrorMessage text="Reviews could not be loaded." onRetry={() => location.reload()} />
       )}
-      {status === 'failed' && <p role="alert">Something went wrong. Reload to try again.</p>}
       {status === 'ready' && reviews.length === 0 && (
-        <p>No reviews yet. Open or update a pull request to start one.</p>
+        <div className="panel empty">
+          <h2>No reviews yet</h2>
+          <p>Open or update a pull request to start one.</p>
+        </div>
       )}
-      {status === 'ready' && reviews.length > 0 && (
-        <table className="reviews">
-          <thead>
-            <tr>
-              <th>Pull request</th>
-              <th>Commit</th>
-              <th>Status</th>
-              <th>Findings</th>
-              <th>Duration</th>
-            </tr>
-          </thead>
-          <tbody>
-            {reviews.map((review) => (
-              <tr key={review.id}>
-                <td>
-                  <a href={`${repository.url}/pull/${review.pullRequestNumber}`}>
-                    #{review.pullRequestNumber} {review.pullRequestTitle}
-                  </a>
-                </td>
-                <td>
-                  <code>{review.headSha.slice(0, 7)}</code>
-                </td>
-                <td className={`status ${review.status}`}>{statusText(review, progress[review.id])}</td>
-                <td>
-                  {review.status === 'completed' ? (
-                    <Link to={`/repositories/${repository.id}/reviews/${review.id}`}>{review.findings}</Link>
-                  ) : (
-                    '–'
-                  )}
-                </td>
-                <td>{duration(review)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      {running.map((review) => (
+        <LiveReview key={review.id} review={review} progress={progress[review.id]} />
+      ))}
+      {others.length > 0 && <ReviewTable repository={repository} reviews={others} />}
     </section>
   )
 }
