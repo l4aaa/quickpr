@@ -111,7 +111,7 @@ With `qwen3.5:4b` on an Arc 130V and `review-v1.md`, no chunk failed and no find
 
 ## Posting reviews
 
-Each review is posted as one GitHub pull request review with the `COMMENT` event, so the app needs no permission beyond Pull requests read and write. The summary says how many findings there are, how much of the diff could not be reviewed and how many findings were dropped or left out. Each finding becomes an inline comment on its line in the new file (`line` and `side: RIGHT`; Octokit only supports diff positions, so this request goes through Octokit's connection directly).
+Each review is posted as one GitHub pull request review with the `COMMENT` event, so posting it needs only the Pull requests read and write permission. The summary says how many findings there are, how much of the diff could not be reviewed and how many findings were dropped or left out. Each finding becomes an inline comment on its line in the new file (`line` and `side: RIGHT`; Octokit only supports diff positions, so this request goes through Octokit's connection directly).
 
 - The summary carries a hidden marker, `<!-- quickpr-review:<review id> -->`. Before analyzing, the worker looks for it among the pull request's reviews and does not post again if it is there, so a crash after posting cannot duplicate a review.
 - A finding is left out if a completed review of the same pull request already has a finding on the same file and line text (FR-8).
@@ -119,6 +119,14 @@ Each review is posted as one GitHub pull request review with the `COMMENT` event
 - If GitHub rejects the inline comments (422), the same review is posted without them and lists the findings in its body.
 - Model text is untrusted. Messages are Markdown-escaped and mentions and `#` references are broken with a word joiner, so a comment cannot notify anyone, link, embed images or change formatting. A suggestion becomes a one-click `suggestion` block only if it is a single line of code that reuses most of the original line's words and does not end with a period; it keeps the line's indentation. Otherwise it is shown as plain text.
 - A review skipped because the pull request was closed or a draft, or one that failed, is queued again when a new event arrives for the same commit, such as `ready_for_review`.
+
+## Check runs
+
+Each review has a check run named QuickPR on its commit (FR-16). It is in progress while the worker reviews and always ends as `neutral`, so it never blocks a merge. Its text says how many findings there are, why the review was skipped, or that it failed.
+
+- The check run carries the review ID. A retry or a restarted worker continues the open one, and a commit that is reviewed again later gets a new one.
+- It needs the Checks write permission. Without it, or if GitHub fails on a check call, the review goes on and the worker logs `Could not update the check run`.
+- A review whose worker stopped stays in progress until a worker runs it again.
 
 ## Skip comments
 

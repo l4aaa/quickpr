@@ -11,6 +11,7 @@ public static class FailReviewRegistration
     {
         services.TryAddReviewStore();
         services.TryAddReviewProgress();
+        services.TryAddReviewCheck();
         services.TryAddSingleton(TimeProvider.System);
         return services.AddScoped<FailReviewHandler>();
     }

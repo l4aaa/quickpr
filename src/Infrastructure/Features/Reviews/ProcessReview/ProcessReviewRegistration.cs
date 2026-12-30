@@ -39,10 +39,13 @@ public static class ProcessReviewRegistration
             .AddScoped<IReviewTargets, ReviewTargets>()
             .AddScoped<PullRequestFetcher>();
 
-    public static IServiceCollection AddReviewPublishing(this IServiceCollection services) =>
-        services
+    public static IServiceCollection AddReviewPublishing(this IServiceCollection services)
+    {
+        services.TryAddReviewCheck();
+        return services
             .AddScoped<IReviewSettings, ReviewSettings>()
             .AddScoped<IPostedFindings, PostedFindings>()
             .AddSingleton<IReviewPoster, GitHubReviewPoster>()
             .AddScoped<IReviewPipeline, ReviewPipeline>();
+    }
 }
