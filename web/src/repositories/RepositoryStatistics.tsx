@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getOrSignedOut, HttpError } from '../api.ts'
+import { ErrorMessage, Loading } from '../Messages.tsx'
 import { formatSeconds, formatWeek } from './format.ts'
 import { RepositoryHeader } from './RepositoryHeader.tsx'
 import type { Repository } from './RepositoryList.tsx'
@@ -19,8 +20,18 @@ type FindingCount = { category: string; severity: string; count: number }
 
 type Statistics = { weeks: Week[]; findings: FindingCount[] }
 
-const categories = ['bug', 'security', 'performance', 'maintainability']
-const severities = ['high', 'medium', 'low']
+const categories = [
+  { value: 'bug', name: 'Bug' },
+  { value: 'security', name: 'Security' },
+  { value: 'performance', name: 'Performance' },
+  { value: 'maintainability', name: 'Maintainability' },
+]
+
+const severities = [
+  { value: 'high', name: 'High' },
+  { value: 'medium', name: 'Medium' },
+  { value: 'low', name: 'Low' },
+]
 
 const outcomes: Series<Week>[] = [
   { name: 'Completed', className: 'completed', value: (week) => week.completed },
@@ -28,7 +39,7 @@ const outcomes: Series<Week>[] = [
   { name: 'Failed', className: 'failed', value: (week) => week.failed },
 ]
 
-const notHelpful: Series<Week>[] = [{ name: 'Not helpful', className: 'not-helpful', value: notHelpfulPercent }]
+const notHelpful: Series<Week>[] = [{ name: 'Not helpful', className: 'completed', value: notHelpfulPercent }]
 
 function sum<T>(items: T[], value: (item: T) => number): number {
   return items.reduce((total, item) => total + value(item), 0)
@@ -62,67 +73,86 @@ function averageSeconds(weeks: Week[]): number | null {
 }
 
 function Findings({ findings }: { findings: FindingCount[] }) {
-  const count = (category: string | null, severity: string | null) =>
-    sum(
-      findings.filter(
-        (finding) =>
-          (category === null || finding.category === category) && (severity === null || finding.severity === severity),
+  const rows = categories.map(({ value, name }) => {
+    const inCategory = findings.filter((finding) => finding.category === value)
+    return {
+      name,
+      counts: severities.map((severity) =>
+        sum(
+          inCategory.filter((finding) => finding.severity === severity.value),
+          (finding) => finding.count,
+        ),
       ),
-      (finding) => finding.count,
-    )
+      total: sum(inCategory, (finding) => finding.count),
+    }
+  })
+  const largest = Math.max(1, ...rows.map(({ total }) => total))
 
   return (
-    <table className="reviews numbers">
-      <thead>
-        <tr>
-          <th>Category</th>
-          {severities.map((severity) => (
-            <th key={severity}>{severity}</th>
-          ))}
-          <th>total</th>
-        </tr>
-      </thead>
-      <tbody>
-        {[...categories, null].map((category) => (
-          <tr key={category}>
-            <th>{category ?? 'total'}</th>
-            {[...severities, null].map((severity) => (
-              <td key={severity}>{count(category, severity)}</td>
+    <div className="panel">
+      <h2 className="table-title">Findings by category</h2>
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Category</th>
+            {severities.map(({ name }) => (
+              <th key={name} className="number">
+                {name}
+              </th>
             ))}
+            <th className="number">Total</th>
+            <td className="wide-only" />
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map(({ name, counts, total }) => (
+            <tr key={name}>
+              <th>{name}</th>
+              {counts.map((count, index) => (
+                <td key={severities[index].name} className={count === 0 ? 'number muted' : 'number'}>
+                  {count}
+                </td>
+              ))}
+              <td className="number">
+                <strong>{total}</strong>
+              </td>
+              <td className="share wide-only" aria-hidden="true">
+                <div style={{ width: `${(total / largest) * 100}%` }} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 
 function WeeklyNumbers({ weeks }: { weeks: Week[] }) {
   return (
-    <details>
+    <details className="panel weekly-numbers">
       <summary>Weekly numbers</summary>
       <div className="scroll">
-        <table className="reviews numbers">
+        <table className="table">
           <thead>
             <tr>
               <th>Week of</th>
-              <th>Completed</th>
-              <th>Skipped</th>
-              <th>Failed</th>
-              <th>Average duration</th>
-              <th>Helpful</th>
-              <th>Not helpful</th>
+              {['Completed', 'Skipped', 'Failed', 'Average duration', 'Helpful', 'Not helpful'].map((name) => (
+                <th key={name} className="number">
+                  {name}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
             {weeks.map((week) => (
               <tr key={week.week}>
                 <th>{formatWeek(week.week)}</th>
-                <td>{week.completed}</td>
-                <td>{week.skipped}</td>
-                <td>{week.failed}</td>
-                <td>{week.averageSeconds === null ? '–' : formatSeconds(week.averageSeconds)}</td>
-                <td>{week.helpful}</td>
-                <td>{week.notHelpful}</td>
+                <td className="number">{week.completed}</td>
+                <td className="number">{week.skipped}</td>
+                <td className="number">{week.failed}</td>
+                <td className="number">{week.averageSeconds === null ? '–' : formatSeconds(week.averageSeconds)}</td>
+                <td className="number">{week.helpful}</td>
+                <td className="number">{week.notHelpful}</td>
               </tr>
             ))}
           </tbody>
@@ -134,7 +164,12 @@ function WeeklyNumbers({ weeks }: { weeks: Week[] }) {
 
 function StatisticsView({ statistics: { weeks, findings } }: { statistics: Statistics }) {
   if (sum(weeks, finished) === 0) {
-    return <p>No review finished in the last {weeks.length} weeks.</p>
+    return (
+      <div className="panel empty">
+        <h2>No statistics yet</h2>
+        <p>No review finished in the last {weeks.length} weeks.</p>
+      </div>
+    )
   }
 
   const average = averageSeconds(weeks)
@@ -143,7 +178,7 @@ function StatisticsView({ statistics: { weeks, findings } }: { statistics: Stati
   return (
     <>
       <p className="muted">The last {weeks.length} weeks, by the week a review finished (UTC).</p>
-      <dl className="tiles">
+      <dl className="figures">
         <div>
           <dt>Completed reviews</dt>
           <dd>{sum(weeks, (week) => week.completed)}</dd>
@@ -165,7 +200,10 @@ function StatisticsView({ statistics: { weeks, findings } }: { statistics: Stati
         describe={(week) => outcomes.map(({ name, value }) => `${value(week)} ${name.toLowerCase()}`)}
       />
       {allVotes === 0 ? (
-        <p>No feedback on these reviews yet. Mark findings as helpful or not helpful to see how that changes.</p>
+        <div className="panel empty">
+          <h2>No feedback yet</h2>
+          <p>Mark findings as helpful or not helpful to see how the share changes.</p>
+        </div>
       ) : (
         <WeekChart
           title="Share of votes marked not helpful"
@@ -181,7 +219,6 @@ function StatisticsView({ statistics: { weeks, findings } }: { statistics: Stati
         />
       )}
       <WeeklyNumbers weeks={weeks} />
-      <h2>Findings by category and severity</h2>
       <Findings findings={findings} />
     </>
   )
@@ -189,25 +226,26 @@ function StatisticsView({ statistics: { weeks, findings } }: { statistics: Stati
 
 export function RepositoryStatistics({ repository }: { repository: Repository }) {
   const [statistics, setStatistics] = useState<Statistics | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [failure, setFailure] = useState<'forbidden' | 'failed' | null>(null)
 
   useEffect(() => {
     getOrSignedOut<Statistics>(`/api/repositories/${repository.id}/statistics`)
       .then((loaded) => (loaded ? setStatistics(loaded) : location.reload()))
-      .catch((failure: unknown) =>
-        setError(
-          failure instanceof HttpError && failure.status === 403
-            ? 'You need admin rights on this repository to see its statistics.'
-            : 'Something went wrong. Reload to try again.',
-        ),
+      .catch((error: unknown) =>
+        setFailure(error instanceof HttpError && error.status === 403 ? 'forbidden' : 'failed'),
       )
   }, [repository.id])
 
   return (
     <section>
       <RepositoryHeader repository={repository} />
-      {error && <p role="alert">{error}</p>}
-      {!statistics && !error && <p>Loading…</p>}
+      {!statistics && !failure && <Loading what="statistics" />}
+      {failure === 'forbidden' && (
+        <ErrorMessage text="You need admin rights on this repository to see its statistics." />
+      )}
+      {failure === 'failed' && (
+        <ErrorMessage text="Statistics could not be loaded." onRetry={() => location.reload()} />
+      )}
       {statistics && <StatisticsView statistics={statistics} />}
     </section>
   )

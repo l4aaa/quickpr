@@ -1,7 +1,6 @@
-import { Select } from '@base-ui/react/select'
 import { type FormEvent, useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { getOrSignedOut, HttpError, putOrSignedOut } from '../api.ts'
+import { ErrorMessage, Loading } from '../Messages.tsx'
 import { RepositoryHeader } from './RepositoryHeader.tsx'
 import type { Repository } from './RepositoryList.tsx'
 
@@ -15,18 +14,19 @@ type Settings = {
 
 type Form = { strictness: Strictness; ignoredPaths: string; customInstructions: string }
 
-type Status = 'loading' | 'ready' | 'saving' | 'forbidden' | 'invalid' | 'failed'
+type Failure = 'forbidden' | 'invalid' | 'failed'
 
-const strictnessOptions: { value: Strictness; label: string }[] = [
-  { value: 'relaxed', label: 'Relaxed: high severity only' },
-  { value: 'normal', label: 'Normal: medium and high severity' },
-  { value: 'strict', label: 'Strict: every finding' },
+const strictnessOptions: { value: Strictness; name: string; meaning: string }[] = [
+  { value: 'relaxed', name: 'Relaxed', meaning: 'High severity only' },
+  { value: 'normal', name: 'Normal', meaning: 'Medium and high severity' },
+  { value: 'strict', name: 'Strict', meaning: 'Every finding' },
 ]
 
-const messages: Partial<Record<Status, string>> = {
+const messages = {
+  saved: 'Settings saved. The next review uses them.',
   forbidden: 'You need admin rights on this repository to change its settings.',
   invalid: 'Check the limits: at most 50 paths of 200 characters, and 2,000 characters of instructions.',
-  failed: 'Something went wrong. Try again.',
+  failed: 'Your settings were not saved. Try again.',
 }
 
 const maxInstructions = 2000
@@ -39,7 +39,7 @@ function toForm(settings: Settings): Form {
   }
 }
 
-function statusOf(error: unknown): Status {
+function failureOf(error: unknown): Failure {
   if (error instanceof HttpError && error.status === 403) {
     return 'forbidden'
   }
@@ -52,7 +52,9 @@ function statusOf(error: unknown): Status {
 export function RepositorySettings({ repository }: { repository: Repository }) {
   const path = `/api/repositories/${repository.id}/settings`
   const [form, setForm] = useState<Form | null>(null)
-  const [status, setStatus] = useState<Status>('loading')
+  const [loadFailure, setLoadFailure] = useState<Failure | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState<keyof typeof messages | null>(null)
 
   useEffect(() => {
     getOrSignedOut<Settings>(path)
@@ -62,9 +64,8 @@ export function RepositorySettings({ repository }: { repository: Repository }) {
           return
         }
         setForm(toForm(settings))
-        setStatus('ready')
       })
-      .catch((error: unknown) => setStatus(statusOf(error)))
+      .catch((error: unknown) => setLoadFailure(failureOf(error)))
   }, [path])
 
   function change(update: Partial<Form>) {
@@ -73,10 +74,11 @@ export function RepositorySettings({ repository }: { repository: Repository }) {
 
   async function save(event: FormEvent) {
     event.preventDefault()
-    if (!form) {
+    if (!form || saving) {
       return
     }
-    setStatus('saving')
+    setSaving(true)
+    setMessage(null)
     try {
       const signedIn = await putOrSignedOut(path, {
         strictness: form.strictness,
@@ -87,77 +89,81 @@ export function RepositorySettings({ repository }: { repository: Repository }) {
         location.reload()
         return
       }
-      toast.success('Settings saved', { description: 'The next review uses them.' })
+      setMessage('saved')
     } catch (error) {
-      toast.error(messages[statusOf(error)])
+      setMessage(failureOf(error))
     }
-    setStatus('ready')
+    setSaving(false)
   }
 
   return (
     <section>
       <RepositoryHeader repository={repository} />
-      {status === 'loading' && <p>Loading…</p>}
+      {!form && !loadFailure && <Loading what="settings" />}
+      {loadFailure === 'forbidden' && <ErrorMessage text={messages.forbidden} />}
+      {loadFailure && loadFailure !== 'forbidden' && (
+        <ErrorMessage text="Settings could not be loaded." onRetry={() => location.reload()} />
+      )}
       {form && (
-        <form className="settings" onSubmit={save}>
-          <Select.Root
-            items={strictnessOptions}
-            value={form.strictness}
-            onValueChange={(strictness) => strictness && change({ strictness })}
-          >
-            <div className="field">
-              <Select.Label>Strictness</Select.Label>
-              <Select.Trigger className="select">
-                <Select.Value />
-                <Select.Icon aria-hidden>▾</Select.Icon>
-              </Select.Trigger>
+        <form className="panel settings" onSubmit={save}>
+          <fieldset>
+            <legend>Strictness</legend>
+            <div className="options">
+              {strictnessOptions.map(({ value, name, meaning }) => (
+                <label key={value}>
+                  <input
+                    type="radio"
+                    name="strictness"
+                    checked={form.strictness === value}
+                    onChange={() => change({ strictness: value })}
+                  />
+                  {name}
+                  <small>{meaning}</small>
+                </label>
+              ))}
             </div>
-            <Select.Portal>
-              <Select.Positioner sideOffset={4} alignItemWithTrigger={false}>
-                <Select.Popup className="select-popup">
-                  {strictnessOptions.map((option) => (
-                    <Select.Item key={option.value} value={option.value} className="select-item">
-                      <Select.ItemText>{option.label}</Select.ItemText>
-                      <Select.ItemIndicator aria-hidden>✓</Select.ItemIndicator>
-                    </Select.Item>
-                  ))}
-                </Select.Popup>
-              </Select.Positioner>
-            </Select.Portal>
-          </Select.Root>
-          <label>
-            Ignored paths
+          </fieldset>
+          <div className="field">
+            <label htmlFor="ignored-paths">Ignored paths</label>
             <textarea
+              id="ignored-paths"
+              className="input globs"
+              aria-describedby="ignored-paths-help"
               rows={5}
               value={form.ignoredPaths}
-              placeholder={'**/*.lock\ndocs/**'}
               onChange={(event) => change({ ignoredPaths: event.target.value })}
             />
-            <small>
-              One glob per line. <code>*</code> matches within a folder, <code>**</code> across
-              folders. Ignored files are not reviewed and do not count toward the size limits.
+            <small id="ignored-paths-help">
+              One glob per line, such as <code>docs/**</code>. <code>*</code> matches within a folder, <code>**</code>{' '}
+              across folders. Ignored files are not reviewed and do not count toward the size limits.
             </small>
-          </label>
-          <label>
-            Custom instructions
+          </div>
+          <div className="field">
+            <label htmlFor="instructions">Custom instructions</label>
             <textarea
+              id="instructions"
+              className="input"
+              aria-describedby="instructions-help"
               rows={6}
               maxLength={maxInstructions}
               value={form.customInstructions}
-              placeholder="Focus on input validation in the API controllers."
               onChange={(event) => change({ customInstructions: event.target.value })}
             />
-            <small>
+            <small id="instructions-help">
               Hints for the reviewer about what matters here. They cannot change how it works.{' '}
-              {form.customInstructions.length} / {maxInstructions}
+              {form.customInstructions.length.toLocaleString('en')} / {maxInstructions.toLocaleString('en')}
             </small>
-          </label>
-          <button className="button primary" type="submit" disabled={status === 'saving'}>
-            {status === 'saving' ? 'Saving…' : 'Save'}
-          </button>
+          </div>
+          <div className="save">
+            <button className="button primary" type="submit" aria-disabled={saving}>
+              {saving ? 'Saving…' : 'Save'}
+            </button>
+            <p className={message && message !== 'saved' ? 'failed' : undefined} role="status">
+              {message && messages[message]}
+            </p>
+          </div>
         </form>
       )}
-      {!form && messages[status] && <p role="alert">{messages[status]}</p>}
     </section>
   )
 }
