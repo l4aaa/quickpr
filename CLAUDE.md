@@ -21,7 +21,7 @@ ASP.NET Core 11 API, .NET 11 worker, React 19 + TypeScript on Vite (npm), Postgr
 | `src/Worker` | Review job consumer |
 | `web` | React dashboard (Dockerfile and nginx.conf included) |
 | `tests/QuickPR.Tests` | xUnit tests against PostgreSQL, Redis and RabbitMQ containers (Docker required), grouped under `Features`, with fixtures in `Shared`. `Evaluation` measures review quality against a local Ollama and is skipped by default |
-| `docs` | `spec.md` and `development.md` |
+| `docs` | `spec.md`, `development.md` and `design` (the approved design language: read it before changing the look of the dashboard) |
 | `.github` | CI, publish workflow, Dependabot, PR template |
 
 Solution file: `QuickPR.slnx`. `Directory.Build.props` treats warnings as errors. `.editorconfig` governs C#, `oxlint` governs the web app.
