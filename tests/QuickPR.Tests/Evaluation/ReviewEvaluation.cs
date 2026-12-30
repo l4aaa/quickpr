@@ -12,6 +12,7 @@ namespace QuickPR.Tests;
 public class ReviewEvaluation(ITestOutputHelper output)
 {
     private const string Model = "qwen3.5:4b";
+    private const string EmbedModel = "nomic-embed-text";
     private const string CasesVariable = "QUICKPR_EVALUATION_CASES";
 
     [EvaluationFact]
@@ -19,8 +20,8 @@ public class ReviewEvaluation(ITestOutputHelper output)
     {
         using var ollama = new SocketsHttpHandler();
         var llm = new OllamaLlmProvider(
-            ollama, new OllamaOptions(EvaluationFactAttribute.OllamaUrl!, Model), NullLogger<OllamaLlmProvider>.Instance);
-        var analyzer = new ReviewAnalyzer(llm, new NoFindingStore(), new NoProgress(), TimeProvider.System);
+            ollama, new OllamaOptions(EvaluationFactAttribute.OllamaUrl!, Model, EmbedModel), NullLogger<OllamaLlmProvider>.Instance);
+        var analyzer = new ReviewAnalyzer(llm, new NoFeedback(), new NoFindingStore(), new NoProgress(), TimeProvider.System);
         List<CaseResult> results = [];
 
         var selected = Environment.GetEnvironmentVariable(CasesVariable) ?? "";
@@ -81,6 +82,13 @@ public class ReviewEvaluation(ITestOutputHelper output)
             + $"failed chunks {FailedChunks}, {Time.TotalSeconds:0} s";
 
         private int Count(Severity severity) => FalseFindings.Count(s => s == severity);
+    }
+
+    private sealed class NoFeedback : IFeedbackExamples
+    {
+        public Task<IReadOnlyList<IReadOnlyList<FeedbackExample>>> SimilarTo(
+            IReadOnlyList<DiffChunk> chunks, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<IReadOnlyList<FeedbackExample>>>([.. chunks.Select(_ => Array.Empty<FeedbackExample>())]);
     }
 
     private sealed class NoFindingStore : IFindingStore

@@ -18,7 +18,9 @@ public static class ReviewConsumerRegistration
             .AddGitHubApp(new GitHubAppOptions(
                 Required(configuration, "GitHub:AppId"), Required(configuration, "GitHub:PrivateKeyPath")))
             .AddReviewAnalysis(new OllamaOptions(
-                Required(configuration, "Ollama:BaseUrl"), Required(configuration, "Ollama:ReviewModel")))
+                Required(configuration, "Ollama:BaseUrl"),
+                Required(configuration, "Ollama:ReviewModel"),
+                Required(configuration, "Ollama:EmbedModel")))
             .AddPullRequestFetching()
             .AddReviewPublishing()
             .AddReviewConsumer(RetryPolicy)
