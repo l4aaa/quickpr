@@ -35,12 +35,13 @@ public static class ReviewComposer
         string?[] notes =
         [
             analysis.FailedChunks > 0 ? $"{analysis.FailedChunks} of {parts} parts of the diff could not be reviewed." : null,
-            analysis.OmittedChunks > 0 ? $"{analysis.OmittedChunks} of {parts} parts of the diff were not reviewed because of the size and time limits." : null,
-            analysis.RejectedFindings > 0 ? $"{analysis.RejectedFindings} findings were dropped because they were malformed, over the limit of {ModelResponse.MaxFindingsPerChunk} per part, or did not match a changed line." : null,
-            repeats > 0 ? $"{repeats} findings were left out because they were already posted on unchanged lines." : null
+            analysis.OmittedChunks > 0 ? $"{analysis.OmittedChunks} of {parts} parts of the diff {WasOrWere(analysis.OmittedChunks)} not reviewed because of the size and time limits." : null,
+            analysis.RejectedFindings > 0 ? $"{Findings(analysis.RejectedFindings)} dropped because {ItWasOrTheyWere(analysis.RejectedFindings)} malformed, over the limit of {ModelResponse.MaxFindingsPerChunk} per part, or did not match a changed line." : null,
+            repeats > 0 ? $"{Findings(repeats)} left out because {ItWasOrTheyWere(repeats)} already posted on {(repeats == 1 ? "an unchanged line" : "unchanged lines")}." : null
         ];
         var found = count switch
         {
+            0 when repeats > 0 => "QuickPR found no new problems.",
             0 => "QuickPR found no problems.",
             1 => "QuickPR found 1 possible problem.",
             _ => $"QuickPR found {count} possible problems."
@@ -53,6 +54,12 @@ public static class ReviewComposer
             .. notes.OfType<string>().Select(note => $"- {note}")
         ]);
     }
+
+    private static string WasOrWere(int count) => count == 1 ? "was" : "were";
+
+    private static string ItWasOrTheyWere(int count) => count == 1 ? "it was" : "they were";
+
+    private static string Findings(int count) => count == 1 ? "1 finding was" : $"{count} findings were";
 
     private static string Comment(Finding finding, string? originalLine)
     {

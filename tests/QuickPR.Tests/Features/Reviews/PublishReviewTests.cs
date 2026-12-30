@@ -121,7 +121,7 @@ public class PublishReviewTests(ApiFixture api) : IAsyncLifetime
         var posted = Assert.Single(_gitHub.Posted);
         Assert.Equal(expectedComments, posted.GetProperty("comments").GetArrayLength());
         Assert.Equal(expectedComments == 0,
-            posted.GetProperty("body").GetString()!.Contains("1 findings were left out"));
+            posted.GetProperty("body").GetString()!.Contains("1 finding was left out"));
     }
 
     [Fact]
