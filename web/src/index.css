@@ -220,3 +220,70 @@ a {
 .status.queued {
   color: var(--link);
 }
+
+.findings {
+  padding: 0;
+  list-style: none;
+}
+
+.findings li {
+  padding-block: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.findings h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.findings h3::first-letter {
+  text-transform: uppercase;
+}
+
+.findings p,
+.findings pre {
+  margin-block: 0.5rem;
+}
+
+.findings p {
+  overflow-wrap: anywhere;
+}
+
+.findings pre {
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow-x: auto;
+}
+
+.feedback,
+.feedback form,
+.votes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.feedback form,
+.feedback input {
+  flex: 1;
+}
+
+.feedback input {
+  min-width: 12rem;
+  padding: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+}
+
+.feedback .button {
+  margin: 0;
+}
+
+.feedback .button[aria-pressed='true'] {
+  border-color: var(--link);
+  background: color-mix(in srgb, var(--link) 12%, transparent);
+}

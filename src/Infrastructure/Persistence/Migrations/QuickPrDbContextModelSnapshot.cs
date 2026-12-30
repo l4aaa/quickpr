@@ -16,7 +16,7 @@ partial class QuickPrDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207193609_AddReviewTimes";
+    public override string LastMigrationId => "20261230103625_AddFindingFeedback";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -128,6 +128,25 @@ partial class QuickPrDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Findings");
             });
 
+        modelBuilder.Entity("QuickPR.Domain.Reviews.FindingFeedback", b =>
+            {
+                b.Property<Guid>("FindingId")
+                    .HasColumnType("uuid");
+
+                b.Property<long>("UserId")
+                    .HasColumnType("bigint");
+
+                b.Property<bool>("Helpful")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Reason")
+                    .HasColumnType("text");
+
+                b.HasKey("FindingId", "UserId");
+
+                b.ToTable("FindingFeedback");
+            });
+
         modelBuilder.Entity("QuickPR.Domain.Reviews.Review", b =>
             {
                 b.Property<Guid>("Id")
@@ -185,6 +204,15 @@ partial class QuickPrDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("QuickPR.Domain.Reviews.Review", null)
                     .WithMany()
                     .HasForeignKey("ReviewId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("QuickPR.Domain.Reviews.FindingFeedback", b =>
+            {
+                b.HasOne("QuickPR.Domain.Reviews.Finding", null)
+                    .WithMany()
+                    .HasForeignKey("FindingId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

@@ -159,7 +159,13 @@ export function RepositoryReviews({ repository }: { repository: Repository }) {
                   <code>{review.headSha.slice(0, 7)}</code>
                 </td>
                 <td className={`status ${review.status}`}>{statusText(review, progress[review.id])}</td>
-                <td>{review.status === 'completed' ? review.findings : '–'}</td>
+                <td>
+                  {review.status === 'completed' ? (
+                    <Link to={`/repositories/${repository.id}/reviews/${review.id}`}>{review.findings}</Link>
+                  ) : (
+                    '–'
+                  )}
+                </td>
                 <td>{duration(review)}</td>
               </tr>
             ))}

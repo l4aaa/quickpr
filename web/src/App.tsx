@@ -9,6 +9,7 @@ import { onAccessUpdated } from './repositories/githubPopup.ts'
 import { type Installation, type Repository, RepositoryList } from './repositories/RepositoryList.tsx'
 import { RepositoryReviews } from './repositories/RepositoryReviews.tsx'
 import { RepositorySettings } from './repositories/RepositorySettings.tsx'
+import { ReviewFindings } from './repositories/ReviewFindings.tsx'
 
 type State =
   | { status: 'loading' }
@@ -133,6 +134,10 @@ function App() {
           <Route
             path="/repositories/:id"
             element={<RepositoryPage repositories={repositories} page={RepositoryReviews} />}
+          />
+          <Route
+            path="/repositories/:id/reviews/:reviewId"
+            element={<RepositoryPage repositories={repositories} page={ReviewFindings} />}
           />
           <Route
             path="/repositories/:id/settings"
