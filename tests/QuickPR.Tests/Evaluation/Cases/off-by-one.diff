@@ -1,0 +1,19 @@
+bug src/main/java/stats/Series.java:16,17 /bound|past the|out of range|length/ values[i + 1] reads past the end on the last iteration
+diff --git a/src/main/java/stats/Series.java b/src/main/java/stats/Series.java
+index c1e4daa..24d4b88 100644
+--- a/src/main/java/stats/Series.java
++++ b/src/main/java/stats/Series.java
+@@ -10,4 +10,13 @@ public final class Series {
+     public int size() {
+         return values.length;
+     }
++
++    public double largestStep() {
++        double largest = 0;
++        for (int i = 0; i < values.length; i++) {
++            double step = Math.abs(values[i + 1] - values[i]);
++            largest = Math.max(largest, step);
++        }
++        return largest;
++    }
+ }

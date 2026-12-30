@@ -1,0 +1,23 @@
+diff --git a/reports/summary.py b/reports/summary.py
+index 6955474..3ce9d7d 100644
+--- a/reports/summary.py
++++ b/reports/summary.py
+@@ -1,6 +1,13 @@
++def paid_orders(orders):
++    return [order for order in orders if order.paid_at is not None]
++
++
++def average_total(orders):
++    if not orders:
++        return 0
++    return sum(order.total for order in orders) / len(orders)
++
++
+ def summarize(orders):
+-    paid = [order for order in orders if order.paid_at is not None]
+-    if not paid:
+-        return {"count": 0, "average": 0}
+-    total = sum(order.total for order in paid)
+-    return {"count": len(paid), "average": total / len(paid)}
++    paid = paid_orders(orders)
++    return {"count": len(paid), "average": average_total(paid)}

@@ -1,0 +1,18 @@
+bug app/models/transfer.rb:11,12 /target|same amount|same account|source account|cancel|net|credit|twice|no effect|unchanged|back/ credits the source account and not the target
+diff --git a/app/models/transfer.rb b/app/models/transfer.rb
+index 7cf093c..63c2484 100644
+--- a/app/models/transfer.rb
++++ b/app/models/transfer.rb
+@@ -3,4 +3,12 @@ class Transfer
+     @source = source
+     @target = target
+   end
++
++  def call(amount)
++    raise ArgumentError, "amount must be positive" unless amount.positive?
++    raise ArgumentError, "insufficient funds" if @source.balance < amount
++
++    @source.balance -= amount
++    @source.balance += amount
++  end
+ end

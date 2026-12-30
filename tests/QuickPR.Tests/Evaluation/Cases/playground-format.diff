@@ -1,0 +1,27 @@
+bug web/format.js:7 /assign/ assignment in the condition
+bug web/format.js:15 /bound|past|out of range|undefined/ reads past the end
+diff --git a/web/format.js b/web/format.js
+new file mode 100644
+index 0000000..c66b274
+--- /dev/null
++++ b/web/format.js
+@@ -0,0 +1,19 @@
++export function formatPrice(cents, currency = 'EUR') {
++  const amount = cents / 100
++  return `${amount.toFixed(2)} ${currency}`
++}
++
++export function formatQuantity(quantity) {
++  if (quantity = 0) {
++    return 'Out of stock'
++  }
++  return `${quantity} in stock`
++}
++
++export function totalCents(lines) {
++  let total = 0
++  for (let i = 0; i <= lines.length; i++) {
++    total += lines[i].priceCents * lines[i].quantity
++  }
++  return total
++}

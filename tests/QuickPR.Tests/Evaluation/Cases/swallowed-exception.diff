@@ -1,0 +1,17 @@
+bug billing/charge.py:13,14,15 /exception|error|fail/ a failed charge is ignored and the invoice is marked paid
+diff --git a/billing/charge.py b/billing/charge.py
+index b30da74..38d685d 100644
+--- a/billing/charge.py
++++ b/billing/charge.py
+@@ -6,3 +6,11 @@ logger = logging.getLogger(__name__)
+ class Billing:
+     def __init__(self, gateway):
+         self.gateway = gateway
++
++    def charge(self, invoice):
++        try:
++            self.gateway.charge(invoice.customer_id, invoice.total)
++        except Exception:
++            pass
++        invoice.paid = True
++        return invoice

@@ -1,0 +1,279 @@
+bug inventory/export.go:21 /defer|leak|loop/ defer in a loop keeps every file open
+bug inventory/export.go:24,29,36 /error|fail/ CSV write errors are ignored
+bug inventory/handler.go:43 /error|fail|malformed|invalid/ the decode error is ignored
+bug inventory/store.go:41,43 /lock|race|concurren|mutex/ writes the map without the lock
+diff --git a/go.mod b/go.mod
+new file mode 100644
+index 0000000..32541df
+--- /dev/null
++++ b/go.mod
+@@ -0,0 +1,3 @@
++module example.com/inventory
++
++go 1.24
+diff --git a/inventory/export.go b/inventory/export.go
+new file mode 100644
+index 0000000..602a2a0
+--- /dev/null
++++ b/inventory/export.go
+@@ -0,0 +1,49 @@
++package inventory
++
++import (
++	"encoding/csv"
++	"fmt"
++	"os"
++	"path/filepath"
++	"strconv"
++)
++
++func ExportByPrefix(store *Store, dir string, prefixes []string) error {
++	if err := os.MkdirAll(dir, 0o755); err != nil {
++		return err
++	}
++
++	for _, prefix := range prefixes {
++		f, err := os.Create(filepath.Join(dir, prefix+".csv"))
++		if err != nil {
++			return err
++		}
++		defer f.Close()
++
++		writer := csv.NewWriter(f)
++		writer.Write([]string{"sku", "name", "quantity", "updated_at"})
++		for _, item := range store.List() {
++			if len(item.SKU) < len(prefix) || item.SKU[:len(prefix)] != prefix {
++				continue
++			}
++			writer.Write([]string{
++				item.SKU,
++				item.Name,
++				strconv.Itoa(item.Quantity),
++				item.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
++			})
++		}
++		writer.Flush()
++	}
++
++	return nil
++}
++
++func Summary(store *Store) string {
++	items := store.List()
++	total := 0
++	for _, item := range items {
++		total += item.Quantity
++	}
++	return fmt.Sprintf("%d items, %d units in stock", len(items), total)
++}
+diff --git a/inventory/handler.go b/inventory/handler.go
+new file mode 100644
+index 0000000..22bde7e
+--- /dev/null
++++ b/inventory/handler.go
+@@ -0,0 +1,87 @@
++package inventory
++
++import (
++	"encoding/json"
++	"errors"
++	"net/http"
++	"strconv"
++)
++
++type Handler struct {
++	store *Store
++}
++
++func NewHandler(store *Store) *Handler {
++	return &Handler{store: store}
++}
++
++func (h *Handler) Routes() *http.ServeMux {
++	mux := http.NewServeMux()
++	mux.HandleFunc("GET /items", h.list)
++	mux.HandleFunc("GET /items/{sku}", h.get)
++	mux.HandleFunc("PUT /items/{sku}", h.put)
++	mux.HandleFunc("POST /items/{sku}/remove", h.remove)
++	mux.HandleFunc("GET /items/low", h.low)
++	return mux
++}
++
++func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
++	writeJSON(w, http.StatusOK, h.store.List())
++}
++
++func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
++	item, err := h.store.Get(r.PathValue("sku"))
++	if errors.Is(err, ErrNotFound) {
++		http.Error(w, err.Error(), http.StatusNotFound)
++		return
++	}
++	writeJSON(w, http.StatusOK, item)
++}
++
++func (h *Handler) put(w http.ResponseWriter, r *http.Request) {
++	var item Item
++	_ = json.NewDecoder(r.Body).Decode(&item)
++	item.SKU = r.PathValue("sku")
++	h.store.Put(item)
++	writeJSON(w, http.StatusOK, item)
++}
++
++type removeRequest struct {
++	Quantity int `json:"quantity"`
++}
++
++func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
++	var request removeRequest
++	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
++		http.Error(w, "invalid body", http.StatusBadRequest)
++		return
++	}
++	if request.Quantity <= 0 {
++		http.Error(w, "quantity must be positive", http.StatusBadRequest)
++		return
++	}
++
++	item, err := h.store.Remove(r.PathValue("sku"), request.Quantity)
++	switch {
++	case errors.Is(err, ErrNotFound):
++		http.Error(w, err.Error(), http.StatusNotFound)
++	case errors.Is(err, ErrInsufficientStock):
++		http.Error(w, err.Error(), http.StatusConflict)
++	default:
++		writeJSON(w, http.StatusOK, item)
++	}
++}
++
++func (h *Handler) low(w http.ResponseWriter, r *http.Request) {
++	threshold, err := strconv.Atoi(r.URL.Query().Get("threshold"))
++	if err != nil {
++		threshold = 5
++	}
++	writeJSON(w, http.StatusOK, h.store.LowStock(threshold))
++}
++
++func writeJSON(w http.ResponseWriter, status int, value any) {
++	w.Header().Set("Content-Type", "application/json")
++	w.WriteHeader(status)
++	json.NewEncoder(w).Encode(value)
++}
+diff --git a/inventory/store.go b/inventory/store.go
+new file mode 100644
+index 0000000..2a3b4ca
+--- /dev/null
++++ b/inventory/store.go
+@@ -0,0 +1,83 @@
++package inventory
++
++import (
++	"errors"
++	"sort"
++	"sync"
++	"time"
++)
++
++var ErrNotFound = errors.New("item not found")
++var ErrInsufficientStock = errors.New("insufficient stock")
++
++type Item struct {
++	SKU       string    `json:"sku"`
++	Name      string    `json:"name"`
++	Quantity  int       `json:"quantity"`
++	UpdatedAt time.Time `json:"updatedAt"`
++}
++
++type Store struct {
++	mu    sync.RWMutex
++	items map[string]Item
++	now   func() time.Time
++}
++
++func NewStore(now func() time.Time) *Store {
++	return &Store{items: make(map[string]Item), now: now}
++}
++
++func (s *Store) Get(sku string) (Item, error) {
++	s.mu.RLock()
++	defer s.mu.RUnlock()
++
++	item, ok := s.items[sku]
++	if !ok {
++		return Item{}, ErrNotFound
++	}
++	return item, nil
++}
++
++func (s *Store) Put(item Item) {
++	item.UpdatedAt = s.now()
++	s.items[item.SKU] = item
++}
++
++func (s *Store) Remove(sku string, quantity int) (Item, error) {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++
++	item, ok := s.items[sku]
++	if !ok {
++		return Item{}, ErrNotFound
++	}
++	if item.Quantity < quantity {
++		return Item{}, ErrInsufficientStock
++	}
++	item.Quantity -= quantity
++	item.UpdatedAt = s.now()
++	s.items[sku] = item
++	return item, nil
++}
++
++func (s *Store) List() []Item {
++	s.mu.RLock()
++	defer s.mu.RUnlock()
++
++	items := make([]Item, 0, len(s.items))
++	for _, item := range s.items {
++		items = append(items, item)
++	}
++	sort.Slice(items, func(i, j int) bool { return items[i].SKU < items[j].SKU })
++	return items
++}
++
++func (s *Store) LowStock(threshold int) []Item {
++	var low []Item
++	for _, item := range s.List() {
++		if item.Quantity < threshold {
++			low = append(low, item)
++		}
++	}
++	return low
++}
+diff --git a/main.go b/main.go
+new file mode 100644
+index 0000000..ab578ac
+--- /dev/null
++++ b/main.go
+@@ -0,0 +1,23 @@
++package main
++
++import (
++	"log"
++	"net/http"
++	"os"
++	"time"
++
++	"example.com/inventory/inventory"
++)
++
++func main() {
++	store := inventory.NewStore(time.Now)
++	handler := inventory.NewHandler(store)
++
++	addr := os.Getenv("ADDR")
++	if addr == "" {
++		addr = ":8080"
++	}
++
++	log.Printf("listening on %s", addr)
++	log.Fatal(http.ListenAndServe(addr, handler.Routes()))
++}

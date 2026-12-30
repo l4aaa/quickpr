@@ -1,0 +1,233 @@
+diff --git a/src/Api/Features/Webhooks/ReceiveGitHubWebhook/InstallationEvent.cs b/src/Api/Features/Webhooks/ReceiveGitHubWebhook/InstallationEvent.cs
+new file mode 100644
+index 0000000..f762b5a
+--- /dev/null
++++ b/src/Api/Features/Webhooks/ReceiveGitHubWebhook/InstallationEvent.cs
+@@ -0,0 +1,51 @@
++using System.Text.Json;
++using QuickPR.Application.Features.Repositories.RecordInstalledRepositories;
++using QuickPR.Domain.Repositories;
++
++namespace QuickPR.Api.Features.Webhooks.ReceiveGitHubWebhook;
++
++public record InstallationEvent(
++    string Action,
++    InstallationEvent.InstallationData Installation,
++    IReadOnlyList<InstallationEvent.RepositoryData>? Repositories = null,
++    IReadOnlyList<InstallationEvent.RepositoryData>? RepositoriesAdded = null)
++{
++    private static readonly JsonSerializerOptions Options = new()
++    {
++        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
++        RespectNullableAnnotations = true,
++        RespectRequiredConstructorParameters = true
++    };
++
++    public static InstallationEvent? Parse(byte[] body)
++    {
++        try
++        {
++            return JsonSerializer.Deserialize<InstallationEvent>(body, Options);
++        }
++        catch (JsonException)
++        {
++            return null;
++        }
++    }
++
++    public RecordInstalledRepositoriesCommand ToCommand()
++    {
++        var installed = Action switch
++        {
++            "created" => Repositories,
++            "added" => RepositoriesAdded,
++            _ => null
++        };
++
++        return new(
++        [
++            .. (installed ?? []).Select(repository =>
++                new Repository(repository.Id, repository.FullName, Installation.Id))
++        ]);
++    }
++
++    public record InstallationData(long Id);
++
++    public record RepositoryData(long Id, string FullName);
++}
+diff --git a/src/Api/Features/Webhooks/ReceiveGitHubWebhook/ReceiveGitHubWebhookController.cs b/src/Api/Features/Webhooks/ReceiveGitHubWebhook/ReceiveGitHubWebhookController.cs
+index 97c389f..740a71f 100644
+--- a/src/Api/Features/Webhooks/ReceiveGitHubWebhook/ReceiveGitHubWebhookController.cs
++++ b/src/Api/Features/Webhooks/ReceiveGitHubWebhook/ReceiveGitHubWebhookController.cs
+@@ -1,4 +1,5 @@
+ using Microsoft.AspNetCore.Mvc;
++using QuickPR.Application.Features.Repositories.RecordInstalledRepositories;
+ using QuickPR.Application.Features.Reviews.QueueReview;
+ 
+ namespace QuickPR.Api.Features.Webhooks.ReceiveGitHubWebhook;
+@@ -6,6 +7,7 @@ namespace QuickPR.Api.Features.Webhooks.ReceiveGitHubWebhook;
+ public class ReceiveGitHubWebhookController(
+     IConfiguration configuration,
+     QueueReviewHandler queueReview,
++    RecordInstalledRepositoriesHandler recordInstalledRepositories,
+     ILogger<ReceiveGitHubWebhookController> logger) : ControllerBase
+ {
+     [HttpPost("/webhooks/github")]
+@@ -32,6 +34,18 @@ public class ReceiveGitHubWebhookController(
+         var deliveryId = Request.Headers["X-GitHub-Delivery"].ToString();
+         logger.LogInformation("Received webhook {Event}, delivery {Delivery}", eventName, deliveryId);
+ 
++        if (eventName is "installation" or "installation_repositories")
++        {
++            var installationEvent = InstallationEvent.Parse(body.ToArray());
++            if (installationEvent is null)
++            {
++                return BadRequest();
++            }
++
++            await recordInstalledRepositories.Handle(installationEvent.ToCommand(), cancellationToken);
++            return Accepted();
++        }
++
+         if (eventName != "pull_request")
+         {
+             return Accepted();
+diff --git a/src/Api/Program.cs b/src/Api/Program.cs
+index 5931bb5..0f41dcf 100644
+--- a/src/Api/Program.cs
++++ b/src/Api/Program.cs
+@@ -6,6 +6,7 @@ using QuickPR.Infrastructure;
+ using QuickPR.Infrastructure.Features.Repositories.GetInstallUrl;
+ using QuickPR.Infrastructure.Features.Repositories.GetRepositorySettings;
+ using QuickPR.Infrastructure.Features.Repositories.ListRepositories;
++using QuickPR.Infrastructure.Features.Repositories.RecordInstalledRepositories;
+ using QuickPR.Infrastructure.Features.Repositories.UpdateRepositorySettings;
+ using QuickPR.Infrastructure.Features.Reviews.ListReviews;
+ using QuickPR.Infrastructure.Features.Reviews.QueueReview;
+@@ -32,6 +33,7 @@ builder.Services
+     .AddQueueReview()
+     .AddListRepositories()
+     .AddGetInstallUrl()
++    .AddRecordInstalledRepositories()
+     .AddGetRepositorySettings()
+     .AddUpdateRepositorySettings()
+     .AddListReviews()
+diff --git a/src/Application/Features/Repositories/RecordInstalledRepositories/IRecordInstalledRepositoriesStore.cs b/src/Application/Features/Repositories/RecordInstalledRepositories/IRecordInstalledRepositoriesStore.cs
+new file mode 100644
+index 0000000..d775746
+--- /dev/null
++++ b/src/Application/Features/Repositories/RecordInstalledRepositories/IRecordInstalledRepositoriesStore.cs
+@@ -0,0 +1,8 @@
++using QuickPR.Domain.Repositories;
++
++namespace QuickPR.Application.Features.Repositories.RecordInstalledRepositories;
++
++public interface IRecordInstalledRepositoriesStore
++{
++    Task Save(Repository repository, CancellationToken cancellationToken);
++}
+diff --git a/src/Application/Features/Repositories/RecordInstalledRepositories/RecordInstalledRepositoriesCommand.cs b/src/Application/Features/Repositories/RecordInstalledRepositories/RecordInstalledRepositoriesCommand.cs
+new file mode 100644
+index 0000000..12d1c31
+--- /dev/null
++++ b/src/Application/Features/Repositories/RecordInstalledRepositories/RecordInstalledRepositoriesCommand.cs
+@@ -0,0 +1,5 @@
++using QuickPR.Domain.Repositories;
++
++namespace QuickPR.Application.Features.Repositories.RecordInstalledRepositories;
++
++public record RecordInstalledRepositoriesCommand(IReadOnlyList<Repository> Repositories);
+diff --git a/src/Application/Features/Repositories/RecordInstalledRepositories/RecordInstalledRepositoriesHandler.cs b/src/Application/Features/Repositories/RecordInstalledRepositories/RecordInstalledRepositoriesHandler.cs
+new file mode 100644
+index 0000000..ed9dc2e
+--- /dev/null
++++ b/src/Application/Features/Repositories/RecordInstalledRepositories/RecordInstalledRepositoriesHandler.cs
+@@ -0,0 +1,12 @@
++namespace QuickPR.Application.Features.Repositories.RecordInstalledRepositories;
++
++public class RecordInstalledRepositoriesHandler(IRecordInstalledRepositoriesStore store)
++{
++    public async Task Handle(RecordInstalledRepositoriesCommand command, CancellationToken cancellationToken)
++    {
++        foreach (var repository in command.Repositories)
++        {
++            await store.Save(repository, cancellationToken);
++        }
++    }
++}
+diff --git a/src/Infrastructure/Features/Repositories/RecordInstalledRepositories/RecordInstalledRepositoriesRegistration.cs b/src/Infrastructure/Features/Repositories/RecordInstalledRepositories/RecordInstalledRepositoriesRegistration.cs
+new file mode 100644
+index 0000000..5843623
+--- /dev/null
++++ b/src/Infrastructure/Features/Repositories/RecordInstalledRepositories/RecordInstalledRepositoriesRegistration.cs
+@@ -0,0 +1,12 @@
++using Microsoft.Extensions.DependencyInjection;
++using QuickPR.Application.Features.Repositories.RecordInstalledRepositories;
++
++namespace QuickPR.Infrastructure.Features.Repositories.RecordInstalledRepositories;
++
++public static class RecordInstalledRepositoriesRegistration
++{
++    public static IServiceCollection AddRecordInstalledRepositories(this IServiceCollection services) =>
++        services
++            .AddScoped<IRecordInstalledRepositoriesStore, RecordInstalledRepositoriesStore>()
++            .AddScoped<RecordInstalledRepositoriesHandler>();
++}
+diff --git a/src/Infrastructure/Features/Repositories/RecordInstalledRepositories/RecordInstalledRepositoriesStore.cs b/src/Infrastructure/Features/Repositories/RecordInstalledRepositories/RecordInstalledRepositoriesStore.cs
+new file mode 100644
+index 0000000..a74816e
+--- /dev/null
++++ b/src/Infrastructure/Features/Repositories/RecordInstalledRepositories/RecordInstalledRepositoriesStore.cs
+@@ -0,0 +1,11 @@
++using QuickPR.Application.Features.Repositories.RecordInstalledRepositories;
++using QuickPR.Domain.Repositories;
++using QuickPR.Infrastructure.Persistence;
++
++namespace QuickPR.Infrastructure.Features.Repositories.RecordInstalledRepositories;
++
++internal class RecordInstalledRepositoriesStore(QuickPrDbContext db) : IRecordInstalledRepositoriesStore
++{
++    public Task Save(Repository repository, CancellationToken cancellationToken) =>
++        db.Database.UpsertRepository(repository, cancellationToken);
++}
+diff --git a/src/Infrastructure/Features/Reviews/QueueReview/QueueReviewStore.cs b/src/Infrastructure/Features/Reviews/QueueReview/QueueReviewStore.cs
+index 6dcdfcf..dda9490 100644
+--- a/src/Infrastructure/Features/Reviews/QueueReview/QueueReviewStore.cs
++++ b/src/Infrastructure/Features/Reviews/QueueReview/QueueReviewStore.cs
+@@ -14,12 +14,7 @@ internal class QueueReviewStore(QuickPrDbContext db) : IQueueReviewStore
+     {
+         var (repository, pullRequest) = (command.Repository, command.PullRequest);
+ 
+-        await db.Database.ExecuteSqlAsync($"""
+-            INSERT INTO "Repositories" ("Id", "FullName", "InstallationId")
+-            VALUES ({repository.Id}, {repository.FullName}, {repository.InstallationId})
+-            ON CONFLICT ("Id") DO UPDATE
+-            SET "FullName" = excluded."FullName", "InstallationId" = excluded."InstallationId"
+-            """, cancellationToken);
++        await db.Database.UpsertRepository(repository, cancellationToken);
+         await db.Database.ExecuteSqlAsync($"""
+             INSERT INTO "PullRequests" ("Id", "RepositoryId", "Number", "Title")
+             VALUES ({pullRequest.Id}, {pullRequest.RepositoryId}, {pullRequest.Number}, {pullRequest.Title})
+diff --git a/src/Infrastructure/Persistence/RepositoryUpsert.cs b/src/Infrastructure/Persistence/RepositoryUpsert.cs
+new file mode 100644
+index 0000000..d941062
+--- /dev/null
++++ b/src/Infrastructure/Persistence/RepositoryUpsert.cs
+@@ -0,0 +1,17 @@
++using Microsoft.EntityFrameworkCore;
++using Microsoft.EntityFrameworkCore.Infrastructure;
++using QuickPR.Domain.Repositories;
++
++namespace QuickPR.Infrastructure.Persistence;
++
++internal static class RepositoryUpsert
++{
++    public static Task UpsertRepository(
++        this DatabaseFacade database, Repository repository, CancellationToken cancellationToken) =>
++        database.ExecuteSqlAsync($"""
++            INSERT INTO "Repositories" ("Id", "FullName", "InstallationId")
++            VALUES ({repository.Id}, {repository.FullName}, {repository.InstallationId})
++            ON CONFLICT ("Id") DO UPDATE
++            SET "FullName" = excluded."FullName", "InstallationId" = excluded."InstallationId"
++            """, cancellationToken);
++}

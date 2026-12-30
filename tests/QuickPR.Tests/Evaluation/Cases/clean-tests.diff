@@ -1,0 +1,17 @@
+diff --git a/src/slug.test.ts b/src/slug.test.ts
+index 44a1ab5..ee68083 100644
+--- a/src/slug.test.ts
++++ b/src/slug.test.ts
+@@ -5,4 +5,12 @@ describe('slugify', () => {
+   it('lowercases words', () => {
+     expect(slugify('Hello')).toBe('hello')
+   })
++
++  it('joins words with a dash', () => {
++    expect(slugify('Hello big World')).toBe('hello-big-world')
++  })
++
++  it.each(['', '   ', '---'])('returns an empty slug for %j', (title) => {
++    expect(slugify(title)).toBe('')
++  })
+ })

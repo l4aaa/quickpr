@@ -154,6 +154,35 @@ The session lasts as long as GitHub's user token (8 hours by default). The keys 
 - `ci.yml` runs on every PR and push to `main`: backend build and test (with containers), web lint and build, compose validation and image builds. The `backend`, `web` and `docker` checks must pass before merging.
 - `publish.yml` runs on pushes to `main` and `v*` tags and pushes `ghcr.io/l4aaa/quickpr-{api,worker,web}`, tagged by commit SHA, semver and `latest`. The images are public. `docker-compose.yml` names the `latest` images, so `start.ps1` runs what CI built from `main`; `pwsh ./start.ps1 up --build` replaces them locally with images built from the checkout.
 
+## Review evaluation
+
+`tests/QuickPR.Tests/Evaluation` measures how well the model reviews code. Its 18 cases are diff files: 8 with one planted bug, 4 clean ones, 2 real merged changes from this repository, and the 4 playground samples with 13 planted bugs. Each planted bug is a line at the top of its file, `bug <path>:<lines> /<pattern>/ <description>`. It counts as found when a finding is on one of those lines and its message matches the pattern, so the right line with the wrong reason counts as false, like every other finding. A finding in the clean and real changes always counts as false, without a claim that those changes are perfect.
+
+The runner sends the cases through `ReviewAnalyzer` to a local Ollama. It is skipped unless `QUICKPR_EVALUATION_OLLAMA_URL` is set, and never uses the Compose stack or GitHub. One pass takes 2 to 4 minutes on an Arc 130V. `QUICKPR_EVALUATION_CASES` limits it to cases whose name contains a text, such as `playground`.
+
+```powershell
+$env:QUICKPR_EVALUATION_OLLAMA_URL = 'http://127.0.0.1:11434'
+dotnet test --filter "FullyQualifiedName~ReviewEvaluation" --logger "console;verbosity=detailed"
+```
+
+Answers vary between passes, so compare several passes before keeping a change.
+
+Results on 30 December 2026, `qwen3.5:4b` on Ollama 0.40.26, Arc 130V, strict settings:
+
+| Configuration | Pass | Bugs found (of 21) | False findings | Rated high |
+|---|---|---|---|---|
+| `review-v2.md` (in use) | 1 | 7 | 17 | 7 |
+| | 2 | 9 | 15 | 3 |
+| | 3 | 11 | 17 | 7 |
+| Names the exact failure before the message and severity | 1 | 7 | 11 | 3 |
+| | 2 | 9 | 12 | 3 |
+
+- **Naming the failure** cut false findings by about a quarter, but it missed the out-of-bounds loop in `playground-format` in both passes, which `review-v2.md` found in all three. It is not in use, because it was not shown to find planted bugs as well as before.
+- **Thinking mode** looked best on the small cases: one pass over the 8 planted, 4 clean and 1 real change found 7 of 8 bugs with 1 false finding, at about 25 seconds per chunk. It is not in use, because a large playground chunk took 2 min 40 s and another request ran past the worker's 3-minute limit. It is worth another try on a faster GPU (#81).
+- **Severity rules and a worked example** in the prompt found fewer bugs in a single screening pass and were dropped.
+
+The thinking, severity and example passes used a prototype that sent the same requests, not the runner.
+
 ## Smoke tests
 
 M1's smoke-test set is five pull requests in the private `l4aaa/quickpr-playground` repository, each on its own `sample/*` branch with planted bugs. Run them one at a time, so each time measures one review and no queue. Keep titles and descriptions in plain ASCII until #69 is settled.
