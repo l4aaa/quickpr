@@ -17,7 +17,8 @@ public class ReviewWorkerTests
         ["GitHub:AppId"] = "1",
         ["GitHub:PrivateKeyPath"] = "/run/secrets/github-app-key",
         ["Ollama:BaseUrl"] = "http://ollama.test:11434",
-        ["Ollama:ReviewModel"] = "test-model"
+        ["Ollama:ReviewModel"] = "test-model",
+        ["Ollama:EmbedModel"] = "test-embed-model"
     };
 
     [Fact]
@@ -39,6 +40,7 @@ public class ReviewWorkerTests
     [InlineData("GitHub:PrivateKeyPath")]
     [InlineData("Ollama:BaseUrl")]
     [InlineData("Ollama:ReviewModel")]
+    [InlineData("Ollama:EmbedModel")]
     public void Refuses_to_start_without_a_required_setting(string key)
     {
         var exception = Assert.Throws<InvalidOperationException>(

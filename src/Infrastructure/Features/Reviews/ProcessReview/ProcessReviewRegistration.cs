@@ -27,6 +27,8 @@ public static class ProcessReviewRegistration
             .AddKeyedSingleton<HttpMessageHandler>("Ollama",
                 (_, _) => new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2) })
             .AddSingleton<ILlmProvider, OllamaLlmProvider>()
+            .AddSingleton<OllamaEmbedder>()
+            .AddScoped<IFeedbackExamples, FeedbackExamples>()
             .AddScoped<IFindingStore, FindingStore>()
             .AddScoped<ReviewAnalyzer>();
     }

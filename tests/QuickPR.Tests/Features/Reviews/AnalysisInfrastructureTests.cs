@@ -87,7 +87,7 @@ public class AnalysisInfrastructureTests(ApiFixture api)
         var builder = Host.CreateApplicationBuilder();
         builder.Services
             .AddSharedInfrastructure(api.ConnectionString)
-            .AddReviewAnalysis(new OllamaOptions("http://ollama.test:11434", "test-model"));
+            .AddReviewAnalysis(new OllamaOptions("http://ollama.test:11434", "test-model", "test-embed-model"));
         builder.Services.AddKeyedSingleton<HttpMessageHandler>("Ollama", _ollama);
 
         return builder.Build();

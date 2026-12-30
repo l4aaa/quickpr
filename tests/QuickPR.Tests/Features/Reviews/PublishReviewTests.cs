@@ -34,7 +34,7 @@ public class PublishReviewTests(ApiFixture api) : IAsyncLifetime
         builder.Services
             .AddSharedInfrastructure(api.ConnectionString)
             .AddGitHubApp(new GitHubAppOptions("1", "unused.pem"))
-            .AddReviewAnalysis(new OllamaOptions("http://ollama.test", "test-model"))
+            .AddReviewAnalysis(new OllamaOptions("http://ollama.test", "test-model", "test-embed-model"))
             .AddPullRequestFetching()
             .AddReviewPublishing();
         builder.Services.AddKeyedSingleton<HttpMessageHandler>("GitHub", _gitHub);

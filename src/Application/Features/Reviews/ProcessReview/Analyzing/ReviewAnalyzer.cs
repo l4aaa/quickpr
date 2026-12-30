@@ -5,15 +5,19 @@ using QuickPR.Domain.Reviews;
 
 namespace QuickPR.Application.Features.Reviews.ProcessReview.Analyzing;
 
-public class ReviewAnalyzer(ILlmProvider llm, IFindingStore store, IReviewProgress progress, TimeProvider time)
+public class ReviewAnalyzer(
+    ILlmProvider llm,
+    IFeedbackExamples feedback,
+    IFindingStore store,
+    IReviewProgress progress,
+    TimeProvider time)
 {
     public const int MaxChunks = 25;
     private const int AttemptsPerChunk = 2;
-    private const string NotesTag = "repository-notes";
 
     private static readonly TimeSpan MaxAnalysisTime = TimeSpan.FromMinutes(20);
 
-    private static readonly string Instructions = LoadPrompt("review-v2.md");
+    private static readonly string Instructions = LoadPrompt("review-v3.md");
 
     public async Task<AnalysisResult> Analyze(
         Review review,
@@ -22,24 +26,25 @@ public class ReviewAnalyzer(ILlmProvider llm, IFindingStore store, IReviewProgre
         CancellationToken cancellationToken)
     {
         DiffChunk[] chunks = [.. files.SelectMany(DiffChunker.Split)];
-        var notes = Notes(settings.CustomInstructions);
+        DiffChunk[] planned = [.. chunks.Take(MaxChunks)];
         List<Finding> anchored = [];
         var reviewed = 0;
         var failed = 0;
         var rejected = 0;
         var started = time.GetUtcNow();
-        var planned = Math.Min(chunks.Length, MaxChunks);
-        await Report(review, 0, planned, cancellationToken);
+        await Report(review, 0, planned.Length, cancellationToken);
+        var examples = await feedback.SimilarTo(planned, cancellationToken);
 
-        foreach (var chunk in chunks.Take(MaxChunks))
+        foreach (var (chunk, similar) in planned.Zip(examples))
         {
             if (time.GetUtcNow() - started >= MaxAnalysisTime)
             {
                 break;
             }
 
-            var response = await ReviewChunk(chunk, notes, cancellationToken);
-            await Report(review, reviewed + failed + 1, planned, cancellationToken);
+            var response = await ReviewChunk(
+                PromptInput.Compose(settings.CustomInstructions, similar, chunk), cancellationToken);
+            await Report(review, reviewed + failed + 1, planned.Length, cancellationToken);
             if (response is null)
             {
                 failed++;
@@ -73,11 +78,9 @@ public class ReviewAnalyzer(ILlmProvider llm, IFindingStore store, IReviewProgre
         return new AnalysisResult(findings, reviewed, failed, chunks.Length - reviewed - failed, rejected);
     }
 
-    private async Task<ParsedResponse?> ReviewChunk(
-        DiffChunk chunk, string notes, CancellationToken cancellationToken)
+    private async Task<ParsedResponse?> ReviewChunk(string input, CancellationToken cancellationToken)
     {
-        var request = new LlmRequest(
-            Instructions, $"{notes}File: {chunk.Path}\n\n{chunk.Text}", ModelResponse.Schema);
+        var request = new LlmRequest(Instructions, input, ModelResponse.Schema);
 
         for (var attempt = 1; attempt <= AttemptsPerChunk; attempt++)
         {
@@ -107,22 +110,6 @@ public class ReviewAnalyzer(ILlmProvider llm, IFindingStore store, IReviewProgre
 
     private Task Report(Review review, int done, int planned, CancellationToken cancellationToken) =>
         progress.Report(new ReviewProgress(review.Id, ReviewStatus.Running, done, planned), cancellationToken);
-
-    private static string Notes(string? customInstructions)
-    {
-        if (customInstructions is null)
-        {
-            return "";
-        }
-
-        var text = new string([.. customInstructions.Where(c => c == '\n' || !char.IsControl(c))]);
-        while (text.Contains(NotesTag, StringComparison.OrdinalIgnoreCase))
-        {
-            text = text.Replace(NotesTag, "", StringComparison.OrdinalIgnoreCase);
-        }
-
-        return $"<{NotesTag}>\n{text}\n</{NotesTag}>\n\n";
-    }
 
     private static string LoadPrompt(string name)
     {
