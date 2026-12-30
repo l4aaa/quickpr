@@ -123,6 +123,14 @@ Each repository's page in the dashboard (`/repositories/{id}`) lists its 50 newe
 - The dashboard joins a group by calling `Watch(repositoryId)`, which checks admin rights with the user's GitHub token, like the settings API. Events for other repositories never reach the user. Admin rights are checked when a connection starts watching, so a user who loses them keeps receiving events until they reconnect.
 - After connecting or reconnecting, the page reloads the list, so events missed while offline only delay an update.
 
+## Feedback on findings
+
+The findings count of a completed review in the dashboard opens its findings (`GET /api/repositories/{id}/reviews/{reviewId}`). Each has **Helpful** and **Not helpful** buttons and an optional reason of at most 500 characters, saved with `PUT /api/repositories/{id}/findings/{findingId}/feedback` (FR-12).
+
+- Feedback is stored per finding and GitHub user. Giving it again replaces it, and changing the vote clears the reason. The dashboard shows only your own.
+- Both endpoints check admin rights with the user's GitHub token, like the settings API, and return 404 for a review that is not completed or belongs to another repository. Findings of an unfinished review can still be replaced by a retry, so they take no feedback.
+- Feedback does not influence reviews yet (FR-13).
+
 ## Sign-in
 
 Open http://localhost:8080 and sign in. The dashboard lists the repositories where the app is installed and you are an admin, grouped by account. The API does not start without `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `GITHUB_APP_ID`.
