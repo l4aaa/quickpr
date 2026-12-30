@@ -31,7 +31,9 @@ internal class QueueReviewStore(QuickPrDbContext db) : IQueueReviewStore
         await sameCommit
             .Where(review => review.Status == ReviewStatus.Failed
                              || (review.Status == ReviewStatus.Skipped
-                                 && (review.SkipReason == SkipReason.Closed || review.SkipReason == SkipReason.Draft)))
+                                 && (review.SkipReason == SkipReason.Closed
+                                     || review.SkipReason == SkipReason.Draft
+                                     || review.SkipReason == SkipReason.Outdated)))
             .ExecuteUpdateAsync(update => update
                 .SetProperty(review => review.Status, ReviewStatus.Pending)
                 .SetProperty(review => review.SkipReason, (SkipReason?)null), cancellationToken);

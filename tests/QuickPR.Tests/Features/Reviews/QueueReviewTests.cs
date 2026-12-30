@@ -66,7 +66,7 @@ public class QueueReviewTests(ApiFixture api) : IAsyncLifetime
     [InlineData(ReviewStatus.Skipped, SkipReason.Closed, ReviewStatus.Queued)]
     [InlineData(ReviewStatus.Skipped, SkipReason.Draft, ReviewStatus.Queued)]
     [InlineData(ReviewStatus.Failed, null, ReviewStatus.Queued)]
-    [InlineData(ReviewStatus.Skipped, SkipReason.Outdated, ReviewStatus.Skipped)]
+    [InlineData(ReviewStatus.Skipped, SkipReason.Outdated, ReviewStatus.Queued)]
     [InlineData(ReviewStatus.Skipped, SkipReason.TooManyLines, ReviewStatus.Skipped)]
     [InlineData(ReviewStatus.Completed, null, ReviewStatus.Completed)]
     public async Task A_closed_or_failed_review_is_queued_again_for_the_same_commit(
@@ -83,6 +83,19 @@ public class QueueReviewTests(ApiFixture api) : IAsyncLifetime
         Assert.Equal(expected, review.Status);
         Assert.Equal(expected == ReviewStatus.Queued ? 1 : 0, (await DrainQueue()).Count);
         Assert.Equal(expected == ReviewStatus.Queued ? null : reason, review.SkipReason);
+    }
+
+    [Fact]
+    public async Task Force_pushing_back_to_an_outdated_commit_queues_it_again()
+    {
+        await Deliver(api, NewDelivery(), Payload("opened", sha: "first"));
+        await SetStatus(ReviewStatus.Skipped, SkipReason.Outdated);
+        await Deliver(api, NewDelivery(), Payload("synchronize", sha: "second"));
+        await DrainQueue();
+
+        await Deliver(api, NewDelivery(), Payload("synchronize", sha: "first"));
+
+        Assert.Single(await DrainQueue());
     }
 
     [Theory]

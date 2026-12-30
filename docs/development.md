@@ -82,6 +82,8 @@ GitHub can only reach a public URL, so smee.io forwards deliveries to localhost.
 2. Use the same URL as the GitHub App's webhook URL.
 3. Start the stack. Its `smee` service forwards the channel to the API, so it runs whenever the stack does. Without `SMEE_URL` it logs that webhooks are not forwarded and exits. Check it with `pwsh ./start.ps1 logs smee`, which shows `Connected` once it is forwarding.
 
+smee.io parses each delivery and writes the JSON again, so the API does not get the exact bytes GitHub signed. Accents and emoji sent as UTF-8 survive this. A control character, such as a terminal color code in a pull request description, may not: Octokit's tests expect GitHub to write `\u001B`, smee writes `\u001b`, and the API then rejects the signature. Removing the character fixes later deliveries (#69).
+
 While the stack is up, anything posted to the channel reaches the API, which only acts on deliveries signed with `GITHUB_WEBHOOK_SECRET`. Deliveries are not queued while the stack is down. The smee channel page and the Advanced tab of the GitHub App's settings show recent deliveries and can replay them.
 
 ## Not wired yet

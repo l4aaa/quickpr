@@ -32,6 +32,24 @@ public class ReviewComposerTests
     }
 
     [Fact]
+    public void Summary_uses_the_singular_for_one()
+    {
+        var draft = Compose([Finding()], new AnalysisResult([], 1, 0, 1, 1), repeats: 1);
+
+        Assert.Contains("- 1 of 2 parts of the diff was not reviewed", draft.Body);
+        Assert.Contains("- 1 finding was dropped because it was malformed, over the limit of 5 per part, or did not match a changed line.", draft.Body);
+        Assert.Contains("- 1 finding was left out because it was already posted on an unchanged line.", draft.Body);
+    }
+
+    [Fact]
+    public void A_review_with_only_repeats_found_no_new_problems()
+    {
+        var draft = Compose([], new AnalysisResult([], 1, 0, 0, 0), repeats: 2);
+
+        Assert.Contains("QuickPR found no new problems.", draft.Body);
+    }
+
+    [Fact]
     public void Each_finding_becomes_a_comment_on_its_line()
     {
         var draft = Compose([Finding(path: "src/a.py", line: 7, message: "Divides by zero")]);
