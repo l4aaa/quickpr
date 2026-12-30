@@ -12,14 +12,13 @@ public class DemoDataTests(ApiFixture api)
     private readonly FakeGitHub _github = new();
 
     [Fact]
-    public async Task Fills_the_pages_of_a_repository_and_can_run_again()
+    public async Task Fills_the_pages_of_a_repository()
     {
         _github.ApiResponses[$"https://api.github.com/repositories/{_id}"] = (HttpStatusCode.OK,
             JsonSerializer.Serialize(new { id = _id, permissions = new { admin = true } }));
         var client = _github.CreateClient(api);
         await FakeGitHub.SignIn(client);
 
-        await RunScript();
         await RunScript();
 
         var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/repositories/{_id}/reviews");

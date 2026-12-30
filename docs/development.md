@@ -201,7 +201,7 @@ Keep the window open during the demo. Press Enter there to end it, which removes
 - Name a repository you administer and have installed the App on. The dashboard asks GitHub what you may see, so the sample data has to belong to a real repository. The script looks up its ID with the GitHub CLI (`gh`), which must be signed in.
 - It needs the same setup as `start.ps1`, including Ollama and `SMEE_URL`. Stop the normal stack first (`pwsh ./start.ps1 down`), because both use the same ports.
 - The data lives in its own Compose project, `quickpr-demo`, with its own volumes, so real reviews are never mixed in or wiped.
-- To show a live review, open a pull request in any repository the App is installed on. Its comments are real and stay on GitHub after the demo, so close the pull request yourself.
+- To show a live review, open a pull request in any repository the App is installed on. Its comments are real and stay on GitHub after the demo, so close the pull request yourself. Open a new one for each demo: after a wipe, QuickPR no longer knows what it posted and comments again.
 - Live reviews in the named repository use the sample settings (strict, and `docs/` is ignored), and the sample votes can serve as examples.
 - Sign in again for each demo, because the session keys are wiped too.
 - `-Build` builds the images from your checkout instead of pulling them.
