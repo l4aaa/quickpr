@@ -2,11 +2,11 @@
 
 QuickPR puts a lens over a pull request. The page stays quiet so that the line of code stands out. When in doubt, remove something around the code before making the code louder.
 
-Approved on 30 December 2026. The dashboard does not use it yet.
+Approved on 30 December 2026. The dashboard is being restyled to it page by page.
 
 - [preview.html](preview.html): every component and screen. Open it in a browser. It loads its two fonts from Google Fonts.
 - [components.md](components.md): how to use each part.
-- [tokens.css](tokens.css) and [components.css](components.css): the values and styles to build from.
+- [tokens.css](tokens.css) and [components.css](components.css): the values and styles to build from. `web/src/tokens.css` is an exact copy of `tokens.css`: change both together.
 - [reasons.md](reasons.md): why each choice was made, and how strong the support is.
 
 ## Principles

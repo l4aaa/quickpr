@@ -64,7 +64,7 @@ GitHub, Settings, Developer settings, GitHub Apps, New GitHub App.
 
 - **Name:** globally unique, for example `quickpr-<your-login>`.
 - **Homepage URL:** the repository URL.
-- **Logo:** upload `docs/assets/quickpr-logo.png` under **Display information** once the app exists, with `#1d4ed8` as the badge background color. Without it, reviews show the owner's avatar. The dashboard icon, `web/public/favicon.svg`, is the same drawing in a circle.
+- **Logo:** upload `docs/assets/quickpr-logo.png` under **Display information** once the app exists, with `#1d1f27` as the badge background color. Without it, reviews show the owner's avatar. The dashboard icon, `web/public/favicon.svg`, is the same drawing in a circle.
 - **Callback URL:** `http://localhost:8080/api/auth/callback`.
 - **Request user authorization (OAuth) during installation:** unchecked. The dashboard signs users in itself, and GitHub ignores the Setup URL when this is checked.
 - **Setup URL:** `http://localhost:8080/github/setup`, with **Redirect on update** checked. GitHub returns there after an install and after any change to repository access. The page tells the dashboard to reload its repositories and closes its window.

@@ -5,7 +5,7 @@ export function SignOutButton() {
   }
 
   return (
-    <button type="button" className="button" onClick={signOut}>
+    <button type="button" onClick={signOut}>
       Sign out
     </button>
   )

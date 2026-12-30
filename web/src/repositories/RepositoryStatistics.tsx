@@ -181,7 +181,7 @@ function StatisticsView({ statistics: { weeks, findings } }: { statistics: Stati
         />
       )}
       <WeeklyNumbers weeks={weeks} />
-      <h3>Findings by category and severity</h3>
+      <h2>Findings by category and severity</h2>
       <Findings findings={findings} />
     </>
   )
@@ -208,7 +208,7 @@ export function RepositoryStatistics({ repository }: { repository: Repository })
       <p>
         <Link to={`/repositories/${repository.id}`}>← Reviews</Link>
       </p>
-      <h2>{repository.fullName} statistics</h2>
+      <h1>{repository.fullName} statistics</h1>
       {error && <p role="alert">{error}</p>}
       {!statistics && !error && <p>Loading…</p>}
       {statistics && <StatisticsView statistics={statistics} />}

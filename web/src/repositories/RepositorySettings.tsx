@@ -99,7 +99,7 @@ export function RepositorySettings({ repository }: { repository: Repository }) {
       <p>
         <Link to="/">← Repositories</Link>
       </p>
-      <h2>{repository.fullName} settings</h2>
+      <h1>{repository.fullName} settings</h1>
       {status === 'loading' && <p>Loading…</p>}
       {form && (
         <form className="settings" onSubmit={save}>
@@ -155,7 +155,7 @@ export function RepositorySettings({ repository }: { repository: Repository }) {
               {form.customInstructions.length} / {maxInstructions}
             </small>
           </label>
-          <button className="button" type="submit" disabled={status === 'saving'}>
+          <button className="button primary" type="submit" disabled={status === 'saving'}>
             {status === 'saving' ? 'Saving…' : 'Save'}
           </button>
         </form>

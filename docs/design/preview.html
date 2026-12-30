@@ -58,15 +58,15 @@ function render() {
     frame.title = dataset.name
     frame.height = Number(dataset.height) + 4
     if (dataset.width) frame.style.width = `${dataset.width}px`
-    frame.srcdoc = `<!doctype html><html lang="en" data-theme="${root.dataset.theme}"><meta name="viewport" content="width=device-width">${styles}<body>${innerHTML}</body></html>`
+    frame.srcdoc = `<!doctype html><html lang="en" style="color-scheme: ${root.style.colorScheme}"><meta name="viewport" content="width=device-width">${styles}<body>${innerHTML}</body></html>`
     section.append(heading, frame)
     document.querySelector('main').append(section)
   }
 }
 
-root.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+root.style.colorScheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 document.getElementById('theme').addEventListener('click', () => {
-  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'
+  root.style.colorScheme = root.style.colorScheme === 'dark' ? 'light' : 'dark'
   render()
 })
 render()

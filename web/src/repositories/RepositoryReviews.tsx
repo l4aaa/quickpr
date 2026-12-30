@@ -126,7 +126,7 @@ export function RepositoryReviews({ repository }: { repository: Repository }) {
         <Link to={`/repositories/${repository.id}/settings`}>Settings</Link>
       </p>
       <div className="title">
-        <h2>{repository.fullName} reviews</h2>
+        <h1>{repository.fullName} reviews</h1>
         {status === 'ready' && <span className={`connection ${connection}`}>{connectionLabels[connection]}</span>}
       </div>
       {status === 'loading' && <p>Loading…</p>}
