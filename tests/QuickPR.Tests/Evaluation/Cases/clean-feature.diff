@@ -1,0 +1,29 @@
+diff --git a/internal/config/config.go b/internal/config/config.go
+index 02761d0..c3d9949 100644
+--- a/internal/config/config.go
++++ b/internal/config/config.go
+@@ -2,9 +2,24 @@ package config
+ 
+ import (
+ 	"encoding/json"
++	"fmt"
+ 	"os"
+ )
+ 
+ type Config struct {
+ 	Address string `json:"address"`
+ }
++
++func Load(path string) (Config, error) {
++	file, err := os.Open(path)
++	if err != nil {
++		return Config{}, fmt.Errorf("open config: %w", err)
++	}
++	defer file.Close()
++
++	config := Config{Address: ":8080"}
++	if err := json.NewDecoder(file).Decode(&config); err != nil {
++		return Config{}, fmt.Errorf("parse config: %w", err)
++	}
++	return config, nil
++}

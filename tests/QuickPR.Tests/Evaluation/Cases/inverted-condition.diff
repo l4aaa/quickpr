@@ -1,0 +1,18 @@
+bug auth/tokens.py:16,17 /invert|opposite|valid token|token is valid|still valid|not expired|in the future|reversed|instead of/ rejects tokens that are still valid and accepts expired ones
+diff --git a/auth/tokens.py b/auth/tokens.py
+index 8bc06ec..274492f 100644
+--- a/auth/tokens.py
++++ b/auth/tokens.py
+@@ -7,3 +7,12 @@ class ExpiredToken(Exception):
+ 
+ def load_token(store, value):
+     return store.get(value)
++
++
++def require_valid(store, value):
++    token = load_token(store, value)
++    if token is None:
++        raise KeyError(value)
++    if token.expires_at > datetime.now(timezone.utc):
++        raise ExpiredToken(value)
++    return token

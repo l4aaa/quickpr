@@ -1,0 +1,18 @@
+bug src/Accounts/AccountService.cs:9,10 /null/ FirstOrDefault returns null for an unknown email
+diff --git a/src/Accounts/AccountService.cs b/src/Accounts/AccountService.cs
+index 3dd1e60..c5df8c5 100644
+--- a/src/Accounts/AccountService.cs
++++ b/src/Accounts/AccountService.cs
+@@ -3,4 +3,12 @@ namespace Shop.Accounts;
+ public class AccountService(IReadOnlyList<Account> accounts)
+ {
+     public bool Exists(string email) => accounts.Any(account => account.Email == email);
++
++    public string DisplayName(string email)
++    {
++        var account = accounts.FirstOrDefault(account => account.Email == email);
++        var name = account.Name.Trim();
++
++        return name.Length == 0 ? email : name;
++    }
+ }

@@ -1,0 +1,21 @@
+bug src/main/java/config/ConfigReader.java:10,12,13 /clos|leak/ the stream is never closed
+diff --git a/src/main/java/config/ConfigReader.java b/src/main/java/config/ConfigReader.java
+index 7d72893..710e3f1 100644
+--- a/src/main/java/config/ConfigReader.java
++++ b/src/main/java/config/ConfigReader.java
+@@ -1,8 +1,15 @@
+ package config;
+ 
++import java.io.FileInputStream;
+ import java.io.IOException;
+ import java.nio.file.Path;
+ import java.util.Properties;
+ 
+ public final class ConfigReader {
++    public Properties read(Path path) throws IOException {
++        FileInputStream input = new FileInputStream(path.toFile());
++        Properties properties = new Properties();
++        properties.load(input);
++        return properties;
++    }
+ }

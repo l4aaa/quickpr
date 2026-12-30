@@ -1,0 +1,23 @@
+bug orders.py:5 /inject/ SQL injection
+bug orders.py:10 /zero|empty/ division by zero without orders
+bug orders.py:14 /bound|past|out of range|IndexError|\+ 1|off-by-one/ the range ends one past the last index
+diff --git a/orders.py b/orders.py
+new file mode 100644
+index 0000000..e08924a
+--- /dev/null
++++ b/orders.py
+@@ -0,0 +1,14 @@
++import sqlite3
++
++
++def find_orders(connection: sqlite3.Connection, customer: str):
++    query = f"SELECT id, total FROM orders WHERE customer = '{customer}'"
++    return connection.execute(query).fetchall()
++
++
++def average_total(orders):
++    return sum(total for _, total in orders) / len(orders)
++
++
++def last_orders(orders, count):
++    return [orders[i] for i in range(len(orders) - count, len(orders) + 1)]

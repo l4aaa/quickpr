@@ -1,0 +1,18 @@
+diff --git a/src/Billing/InvoiceTotals.cs b/src/Billing/InvoiceTotals.cs
+index ddf61ea..e8a02de 100644
+--- a/src/Billing/InvoiceTotals.cs
++++ b/src/Billing/InvoiceTotals.cs
+@@ -2,10 +2,10 @@ namespace Shop.Billing;
+ 
+ public static class InvoiceTotals
+ {
+-    public static decimal Calc(IEnumerable<InvoiceLine> l, decimal rate)
++    public static decimal WithTax(IEnumerable<InvoiceLine> lines, decimal taxRate)
+     {
+-        var s = l.Sum(x => x.UnitPrice * x.Quantity);
++        var subtotal = lines.Sum(line => line.UnitPrice * line.Quantity);
+ 
+-        return decimal.Round(s * (1 + rate), 2, MidpointRounding.AwayFromZero);
++        return decimal.Round(subtotal * (1 + taxRate), 2, MidpointRounding.AwayFromZero);
+     }
+ }

@@ -1,0 +1,121 @@
+bug src/cache.ts:18 /invert|expired entr|revers|opposite|still valid|not expired/ inverted TTL check returns only expired entries
+bug src/cache.ts:22,23 /reject|fail|error/ a rejected promise stays cached
+bug src/rateLimiter.ts:26 /mutat|shared|DEFAULTS/ mutates the shared defaults
+bug src/rateLimiter.ts:46 /beyond|over|exceed|extra|one more|additional/ allows one request over the limit
+diff --git a/src/cache.ts b/src/cache.ts
+new file mode 100644
+index 0000000..4f62309
+--- /dev/null
++++ b/src/cache.ts
+@@ -0,0 +1,45 @@
++export type Loader<T> = (key: string) => Promise<T>
++
++type Entry<T> = {
++  value: Promise<T>
++  expiresAt: number
++}
++
++export class TtlCache<T> {
++  private readonly entries = new Map<string, Entry<T>>()
++
++  constructor(
++    private readonly ttlMs: number,
++    private readonly now: () => number = Date.now,
++  ) {}
++
++  getOrLoad(key: string, load: Loader<T>): Promise<T> {
++    const entry = this.entries.get(key)
++    if (entry && entry.expiresAt < this.now()) {
++      return entry.value
++    }
++
++    const value = load(key)
++    this.entries.set(key, { value, expiresAt: this.now() + this.ttlMs })
++    return value
++  }
++
++  delete(key: string): void {
++    this.entries.delete(key)
++  }
++
++  size(): number {
++    return this.entries.size
++  }
++
++  prune(): number {
++    let removed = 0
++    for (const [key, entry] of this.entries) {
++      if (entry.expiresAt <= this.now()) {
++        this.entries.delete(key)
++        removed++
++      }
++    }
++    return removed
++  }
++}
+diff --git a/src/rateLimiter.ts b/src/rateLimiter.ts
+new file mode 100644
+index 0000000..abdcd60
+--- /dev/null
++++ b/src/rateLimiter.ts
+@@ -0,0 +1,60 @@
++export type RateLimitOptions = {
++  limit: number
++  windowMs: number
++  exempt: string[]
++}
++
++const DEFAULTS: RateLimitOptions = {
++  limit: 60,
++  windowMs: 60_000,
++  exempt: [],
++}
++
++type Window = {
++  startedAt: number
++  count: number
++}
++
++export class RateLimiter {
++  private readonly windows = new Map<string, Window>()
++  private readonly options: RateLimitOptions
++
++  constructor(
++    options: Partial<RateLimitOptions> = {},
++    private readonly now: () => number = Date.now,
++  ) {
++    this.options = Object.assign(DEFAULTS, options)
++  }
++
++  exempt(client: string): void {
++    this.options.exempt.push(client)
++  }
++
++  allow(client: string): boolean {
++    if (this.options.exempt.includes(client)) {
++      return true
++    }
++
++    const now = this.now()
++    const window = this.windows.get(client)
++    if (!window || now - window.startedAt >= this.options.windowMs) {
++      this.windows.set(client, { startedAt: now, count: 1 })
++      return true
++    }
++
++    window.count++
++    return window.count <= this.options.limit + 1
++  }
++
++  remaining(client: string): number {
++    const window = this.windows.get(client)
++    if (!window) {
++      return this.options.limit
++    }
++    return Math.max(0, this.options.limit - window.count)
++  }
++
++  reset(client: string): void {
++    this.windows.delete(client)
++  }
++}

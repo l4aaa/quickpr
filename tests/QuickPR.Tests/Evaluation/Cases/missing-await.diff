@@ -1,0 +1,18 @@
+bug src/orders/checkout.ts:12 /await|promise|truthy/ the promise is always truthy, so unpaid orders ship
+diff --git a/src/orders/checkout.ts b/src/orders/checkout.ts
+index cb1e7ea..c197343 100644
+--- a/src/orders/checkout.ts
++++ b/src/orders/checkout.ts
+@@ -7,4 +7,12 @@ export interface OrderStore {
+ 
+ export class Checkout {
+   constructor(private readonly store: OrderStore) {}
++
++  async ship(order: Order): Promise<void> {
++    if (!this.store.isPaid(order.id)) {
++      throw new Error(`Order ${order.id} is not paid`)
++    }
++
++    await this.store.save({ ...order, status: 'shipped' })
++  }
+ }
