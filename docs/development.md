@@ -188,6 +188,22 @@ Reviews use past feedback as examples (FR-13). Before a review, the worker embed
 - If embedding fails, the review runs without examples and the worker logs a warning.
 - The vectors have 768 dimensions. After changing `OLLAMA_EMBED_MODEL`, empty `FindingEmbeddings`, so that all vectors come from the same model.
 
+## Demo data
+
+`demo.ps1` starts the dashboard with sample reviews, findings, votes and settings, so every page has something to show:
+
+```sh
+pwsh ./demo.ps1 <owner>/<repository>
+```
+
+- Name a repository you administer and have installed the App on. The dashboard asks GitHub what you may see, so the sample data has to belong to a real repository. The script looks up its ID with the GitHub CLI (`gh`), which must be signed in. Nothing is written to GitHub.
+- The data lives in its own Compose project, `quickpr-demo`, with its own volumes, so it never mixes with real reviews. Stop the normal stack first (`pwsh ./start.ps1 down`), because both use the same ports.
+- The worker, smee and Ollama are not started, so nothing is reviewed. The API still needs the App's values in `.env`.
+- `-Build` builds the images from your checkout instead of pulling them.
+- Running it again replaces the sample reviews and keeps changed settings.
+- Pull request and file links lead to made-up numbers and files, so they may not exist on GitHub.
+- Remove everything with `docker compose -p quickpr-demo down -v`.
+
 ## Sign-in
 
 Open http://localhost:8080 and sign in. The dashboard lists the repositories where the app is installed and you are an admin, grouped by account. The API does not start without `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `GITHUB_APP_ID`.
