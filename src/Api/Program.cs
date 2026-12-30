@@ -9,6 +9,7 @@ using QuickPR.Infrastructure.Features.Repositories.ListRepositories;
 using QuickPR.Infrastructure.Features.Repositories.RecordInstalledRepositories;
 using QuickPR.Infrastructure.Features.Repositories.UpdateRepositorySettings;
 using QuickPR.Infrastructure.Features.Reviews.GetReview;
+using QuickPR.Infrastructure.Features.Reviews.GetStatistics;
 using QuickPR.Infrastructure.Features.Reviews.GiveFeedback;
 using QuickPR.Infrastructure.Features.Reviews.ListReviews;
 using QuickPR.Infrastructure.Features.Reviews.QueueReview;
@@ -40,6 +41,7 @@ builder.Services
     .AddUpdateRepositorySettings()
     .AddListReviews()
     .AddGetReview()
+    .AddGetStatistics()
     .AddGiveFeedback()
     .AddWatchReviews()
     .AddHostedService<ReviewProgressRelay>();
