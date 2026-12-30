@@ -23,13 +23,14 @@ public class PublishReviewTests(ApiFixture api) : IAsyncLifetime
     private const string Patch = "@@ -0,0 +1,2 @@\n+def average(items):\n+    return total / len(items)";
 
     private readonly long _id = Random.Shared.NextInt64(1, long.MaxValue);
-    private readonly FakeGitHub _gitHub = new();
+    private FakeGitHub _gitHub = null!;
     private readonly FakeModel _model = new();
     private IHost _host = null!;
     private Review _review = null!;
 
     public async Task InitializeAsync()
     {
+        _gitHub = new FakeGitHub(_id);
         var builder = Host.CreateApplicationBuilder();
         builder.Services
             .AddSharedInfrastructure(api.ConnectionString)
@@ -73,6 +74,67 @@ public class PublishReviewTests(ApiFixture api) : IAsyncLifetime
         Assert.Equal(
             "**Bug, high severity**\n\nDivides by zero\n\n```suggestion\n    return total / max(len(items), 1)\n```",
             comment.GetProperty("body").GetString());
+    }
+
+    [Fact]
+    public async Task Shows_a_check_that_is_in_progress_during_the_review_and_ends_neutral()
+    {
+        _model.OnCall = () => Assert.Equal("in_progress", Assert.Single(_gitHub.Checks).Status);
+
+        await Run();
+
+        var check = Assert.Single(_gitHub.Checks);
+        Assert.Equal(1, _model.Calls);
+        Assert.Equal(("QuickPR", Head, _review.Id.ToString()), (check.Name, check.HeadSha, check.ExternalId));
+        Assert.Equal(("completed", "neutral", "QuickPR found 1 possible problem."),
+            (check.Status, check.Conclusion, check.Title));
+    }
+
+    [Theory]
+    [InlineData("draft", "Mark this pull request ready")]
+    [InlineData("lines", "more than 800 lines")]
+    [InlineData("closed", "was closed")]
+    [InlineData("outdated", "newer commit")]
+    public async Task The_check_of_a_skipped_review_explains_why(string kind, string explanation)
+    {
+        if (kind is "closed" or "outdated")
+        {
+            _gitHub.States.Enqueue(kind == "closed" ? ("closed", Head) : ("open", "newer-sha"));
+        }
+        else
+        {
+            GivenSkip(kind);
+        }
+
+        await Run();
+
+        var check = Assert.Single(_gitHub.Checks);
+        Assert.Equal(("completed", "neutral", "QuickPR did not review this commit"),
+            (check.Status, check.Conclusion, check.Title));
+        Assert.Contains(explanation, check.Summary);
+    }
+
+    [Fact]
+    public async Task A_retried_review_continues_its_open_check()
+    {
+        _model.OnCall = () => throw new InvalidOperationException("transient");
+        await Assert.ThrowsAsync<InvalidOperationException>(Run);
+        Assert.Equal("in_progress", Assert.Single(_gitHub.Checks).Status);
+        _model.OnCall = () => { };
+
+        await Run();
+
+        Assert.Equal("completed", Assert.Single(_gitHub.Checks).Status);
+    }
+
+    [Fact]
+    public async Task Reviews_without_a_check_when_the_app_may_not_write_checks()
+    {
+        _gitHub.ForbidChecks = true;
+
+        Assert.Null(await Run());
+
+        Assert.Single(_gitHub.Posted);
     }
 
     [Theory]
@@ -275,12 +337,15 @@ public class PublishReviewTests(ApiFixture api) : IAsyncLifetime
 
         public string Severity { get; set; } = "high";
 
+        public Action OnCall { get; set; } = () => { };
+
         public string? LastInput { get; private set; }
 
         public Task<string> CompleteJson(LlmRequest request, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _calls);
             LastInput = request.Input;
+            OnCall();
             return Task.FromResult($$"""
                 {"findings":[{"line":2,"quote":"return total / len(items)","category":"bug","severity":"{{Severity}}",
                 "message":"Divides by zero","suggestion":"return total / max(len(items), 1)"}]}
@@ -288,7 +353,7 @@ public class PublishReviewTests(ApiFixture api) : IAsyncLifetime
         }
     }
 
-    private sealed class FakeGitHub : HttpMessageHandler
+    private sealed class FakeGitHub(long repositoryId) : HttpMessageHandler
     {
         public const string Token = "installation-token";
         private const string PullRequest = "https://api.github.com/repos/owner/repo/pulls/7";
@@ -312,6 +377,10 @@ public class PublishReviewTests(ApiFixture api) : IAsyncLifetime
         public bool RejectComments { get; set; }
 
         public int Attempts { get; private set; }
+
+        public List<Check> Checks { get; } = [];
+
+        public bool ForbidChecks { get; set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken)
@@ -364,8 +433,62 @@ public class PublishReviewTests(ApiFixture api) : IAsyncLifetime
                 return Respond(HttpStatusCode.OK, new { id = 99 });
             }
 
-            return Respond(HttpStatusCode.NotFound, new { message = "Not Found" });
+            var repository = $"https://api.github.com/repositories/{repositoryId}";
+            var isCheckCall = request.Method.Method switch
+            {
+                "GET" => path == $"{repository}/commits/{Head}/check-runs",
+                "POST" => path == $"{repository}/check-runs",
+                "PATCH" => path.StartsWith($"{repository}/check-runs/", StringComparison.Ordinal),
+                _ => false
+            };
+            return isCheckCall
+                ? await RespondToChecks(request, path, cancellationToken)
+                : Respond(HttpStatusCode.NotFound, new { message = "Not Found" });
         }
+
+        private async Task<HttpResponseMessage> RespondToChecks(
+            HttpRequestMessage request, string path, CancellationToken cancellationToken)
+        {
+            if (ForbidChecks)
+            {
+                return Respond(HttpStatusCode.Forbidden, new { message = "Resource not accessible by integration" });
+            }
+
+            if (request.Method == HttpMethod.Get)
+            {
+                return Respond(HttpStatusCode.OK, new
+                {
+                    total_count = Checks.Count,
+                    check_runs = Checks.Select((check, index) => new
+                    {
+                        id = index + 1, external_id = check.ExternalId, status = check.Status
+                    })
+                });
+            }
+
+            using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
+            var body = json.RootElement;
+            if (request.Method == HttpMethod.Post)
+            {
+                Checks.Add(new Check(body.GetProperty("name").GetString(), body.GetProperty("head_sha").GetString(),
+                    body.GetProperty("external_id").GetString(), body.GetProperty("status").GetString()));
+                return Respond(HttpStatusCode.Created, new { id = Checks.Count });
+            }
+
+            var index = int.Parse(path.Split('/')[^1]) - 1;
+            Checks[index] = Checks[index] with
+            {
+                Status = body.GetProperty("status").GetString(),
+                Conclusion = body.GetProperty("conclusion").GetString(),
+                Title = body.GetProperty("output").GetProperty("title").GetString(),
+                Summary = body.GetProperty("output").GetProperty("summary").GetString()
+            };
+            return Respond(HttpStatusCode.OK, new { id = index + 1 });
+        }
+
+        public record Check(
+            string? Name, string? HeadSha, string? ExternalId, string? Status,
+            string? Conclusion = null, string? Title = null, string? Summary = null);
 
         private static HttpResponseMessage Respond(HttpStatusCode status, object body) =>
             new(status) { Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json") };

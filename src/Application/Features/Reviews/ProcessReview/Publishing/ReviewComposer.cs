@@ -26,8 +26,16 @@ public static class ReviewComposer
               + string.Join('\n', findings.Select(finding =>
                   $"- {UntrustedText.Escape(finding.Path)}, line {finding.Line}: {Heading(finding)} {UntrustedText.Escape(finding.Message)}"));
 
-        return new ReviewDraft(summary, comments, withoutComments);
+        return new ReviewDraft(Found(findings.Count, repeats), summary, comments, withoutComments);
     }
+
+    private static string Found(int count, int repeats) => count switch
+    {
+        0 when repeats > 0 => "QuickPR found no new problems.",
+        0 => "QuickPR found no problems.",
+        1 => "QuickPR found 1 possible problem.",
+        _ => $"QuickPR found {count} possible problems."
+    };
 
     private static string Summary(Guid reviewId, AnalysisResult analysis, int count, int repeats)
     {
@@ -39,18 +47,11 @@ public static class ReviewComposer
             analysis.RejectedFindings > 0 ? $"{Findings(analysis.RejectedFindings)} dropped because {ItWasOrTheyWere(analysis.RejectedFindings)} malformed, over the limit of {ModelResponse.MaxFindingsPerChunk} per part, or did not match a changed line." : null,
             repeats > 0 ? $"{Findings(repeats)} left out because {ItWasOrTheyWere(repeats)} already posted on {(repeats == 1 ? "an unchanged line" : "unchanged lines")}." : null
         ];
-        var found = count switch
-        {
-            0 when repeats > 0 => "QuickPR found no new problems.",
-            0 => "QuickPR found no problems.",
-            1 => "QuickPR found 1 possible problem.",
-            _ => $"QuickPR found {count} possible problems."
-        };
 
         return string.Join('\n',
         [
             Marker(reviewId),
-            $"{found} Comments come from a small local model and can be wrong.",
+            $"{Found(count, repeats)} Comments come from a small local model and can be wrong.",
             .. notes.OfType<string>().Select(note => $"- {note}")
         ]);
     }
@@ -78,6 +79,7 @@ public static class ReviewComposer
         $"**{finding.Category}, {finding.Severity.ToString().ToLowerInvariant()} severity**";
 }
 
-public record ReviewDraft(string Body, IReadOnlyList<ReviewComment> Comments, string BodyWithoutComments);
+public record ReviewDraft(
+    string Title, string Body, IReadOnlyList<ReviewComment> Comments, string BodyWithoutComments);
 
 public record ReviewComment(string Path, int Line, string Body);

@@ -10,6 +10,13 @@ public static class SkipNotice
     public static string? Compose(SkipReason reason) =>
         Explanation(reason) is { } explanation ? $"{Marker(reason)}\n{explanation}" : null;
 
+    public static string CheckSummary(SkipReason reason) => Explanation(reason) ?? reason switch
+    {
+        SkipReason.Closed => "The pull request was closed before the review finished.",
+        SkipReason.Outdated => "A newer commit replaced this one before the review finished.",
+        _ => "There are no changed lines to review."
+    };
+
     private static string? Explanation(SkipReason reason) => reason switch
     {
         SkipReason.Draft =>

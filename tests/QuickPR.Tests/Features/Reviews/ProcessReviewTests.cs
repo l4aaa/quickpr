@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using QuickPR.Application.Features.Reviews.ProcessReview;
+using QuickPR.Application.Features.Reviews.Shared;
 using QuickPR.Domain.PullRequests;
 using QuickPR.Domain.Repositories;
 using QuickPR.Domain.Reviews;
@@ -21,6 +22,7 @@ public class ProcessReviewTests(ApiFixture api) : IAsyncLifetime
     private static readonly QueueDefinition[] Queues = [ReviewQueues.Requested, ReviewQueues.Retry, ReviewQueues.Dead];
 
     private readonly FakePipeline _pipeline = new();
+    private readonly FakeCheck _check = new();
     private IConnection _connection = null!;
     private IChannel _channel = null!;
 
@@ -172,6 +174,7 @@ public class ProcessReviewTests(ApiFixture api) : IAsyncLifetime
         }
 
         Assert.Equal(3, _pipeline.Runs);
+        Assert.Equal((reviewId, "QuickPR could not review this commit"), Assert.Single(_check.Completed));
         Assert.Equal(ReviewStatus.Failed, await Status(reviewId));
         Assert.Equal(0u, await Count(ReviewQueues.Requested));
         Assert.Equal(0u, await Count(ReviewQueues.Retry));
@@ -304,6 +307,7 @@ public class ProcessReviewTests(ApiFixture api) : IAsyncLifetime
         builder.Services.AddSharedInfrastructure(api.ConnectionString);
         builder.Services.AddReviewConsumer(new ReviewRetryPolicy(MaxAttempts: 3, Delay: TimeSpan.FromMilliseconds(200)));
         builder.Services.AddSingleton<IReviewPipeline>(_pipeline);
+        builder.Services.AddSingleton<IReviewCheck>(_check);
         var host = builder.Build();
         await host.StartAsync();
 
@@ -385,6 +389,19 @@ public class ProcessReviewTests(ApiFixture api) : IAsyncLifetime
             await Task.Delay(300);
             await host.StopAsync();
             await ((IAsyncDisposable)host).DisposeAsync();
+        }
+    }
+
+    private sealed class FakeCheck : IReviewCheck
+    {
+        public List<(Guid ReviewId, string Title)> Completed { get; } = [];
+
+        public Task Start(Guid reviewId, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task Complete(Guid reviewId, CheckOutcome outcome, CancellationToken cancellationToken)
+        {
+            Completed.Add((reviewId, outcome.Title));
+            return Task.CompletedTask;
         }
     }
 
