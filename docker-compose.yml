@@ -98,7 +98,7 @@ services:
 
 secrets:
   github-app-key:
-    file: ${GITHUB_APP_PRIVATE_KEY_PATH}
+    file: ${GITHUB_APP_PRIVATE_KEY_PATH:-/dev/null}
 
 volumes:
   postgres-data:

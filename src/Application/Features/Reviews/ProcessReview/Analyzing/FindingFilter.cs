@@ -34,7 +34,7 @@ public static class FindingFilter
         .. findings
             .Where(finding => finding.Severity >= minimum)
             .OrderByDescending(finding => finding.Severity)
-            .DistinctBy(finding => (finding.Path, finding.LineText))
+            .DistinctBy(finding => (finding.Path, finding.Line))
             .Take(MaxFindingsPerReview)
     ];
 

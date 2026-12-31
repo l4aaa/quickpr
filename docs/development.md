@@ -113,7 +113,7 @@ The worker side signs in as the GitHub App (`GitHub__AppId` and the mounted key)
 Each file's patch is rendered with new-file line numbers and split into chunks of at most 6,000 characters, never mixing files. Lines over 1,000 characters are left out. Each chunk is sent to Ollama with the prompt in `Features/Reviews/ProcessReview/Analyzing/Prompts` (a changed prompt gets a new file name) and a JSON schema, an 8k context, at most 5 findings and 1,500 output tokens.
 
 - A finding is kept only if its line was added and its quote matches that line. This checks the location, not whether the finding is true.
-- Repeated findings on the same line text in a file are merged, then findings are ranked by severity and capped at 10.
+- Repeated findings on the same line are merged, keeping the most severe one, then findings are ranked by severity and capped at 10.
 - A chunk with an unusable response, an Ollama error or a timeout (3 minutes) is tried twice, then skipped. If no chunk works, the attempt fails and the job is retried.
 - At most 25 chunks are reviewed per pull request, and no new chunk is started after 20 minutes, so a job stays well under RabbitMQ's 30-minute consumer timeout. Chunks left out by either limit are counted in the review summary.
 
@@ -124,7 +124,7 @@ With `qwen3.5:4b` on an Arc 130V and `review-v1.md`, no chunk failed and no find
 Each review is posted as one GitHub pull request review with the `COMMENT` event, so posting it needs only the Pull requests read and write permission. The summary says how many findings there are, how much of the diff could not be reviewed and how many findings were dropped or left out. Each finding becomes an inline comment on its line in the new file (`line` and `side: RIGHT`; Octokit only supports diff positions, so this request goes through Octokit's connection directly).
 
 - The summary carries a hidden marker, `<!-- quickpr-review:<review id> -->`. Before analyzing, the worker looks for it among the pull request's reviews and does not post again if it is there, so a crash after posting cannot duplicate a review.
-- A finding is left out if a completed review of the same pull request already has a finding on the same file and line text (FR-8).
+- A finding is left out if a completed review of the same pull request already has a finding on the same file and line text (FR-8). The line number is not compared, because it moves when lines are added above it. So a problem on a new line is also left out if an identical line in that file already has a finding from an earlier review.
 - The head commit is checked again right before posting; a newer commit or a closed pull request skips the review.
 - If GitHub rejects the inline comments (422), the same review is posted without them and lists the findings in its body.
 - Model text is untrusted. Messages are Markdown-escaped and mentions and `#` references are broken with a word joiner, so a comment cannot notify anyone, link, embed images or change formatting. A suggestion becomes a one-click `suggestion` block only if it is a single line of code that reuses most of the original line's words and does not end with a period; it keeps the line's indentation. Otherwise it is shown as plain text.

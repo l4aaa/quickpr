@@ -15,6 +15,8 @@ function Get-EnvValue([string]$name) {
 [string[]]$command = if ($args) { $args } else { 'up' }
 
 if ($command[0] -eq 'up') {
+    Get-EnvValue GITHUB_APP_PRIVATE_KEY_PATH | Out-Null
+
     $remoteOllama = Find-EnvValue OLLAMA_BASE_URL
     if ($remoteOllama) { $env:OLLAMA_HOST = $remoteOllama }
     $ollama = $remoteOllama ? $remoteOllama.TrimEnd('/') : 'http://127.0.0.1:11434'
