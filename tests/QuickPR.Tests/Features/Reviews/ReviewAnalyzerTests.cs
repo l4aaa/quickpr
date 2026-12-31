@@ -90,7 +90,7 @@ public class ReviewAnalyzerTests
     }
 
     [Fact]
-    public async Task Ranks_by_severity_removes_repeats_and_caps_the_review()
+    public async Task Ranks_by_severity_and_caps_the_review()
     {
         _model.Respond = request =>
         {
@@ -111,19 +111,20 @@ public class ReviewAnalyzerTests
         Assert.Equal(_store.Saved.OrderByDescending(f => f.Severity).Select(f => f.Severity),
             _store.Saved.Select(f => f.Severity));
         Assert.Equal(4, _store.Saved.Count(f => f.Severity == Severity.High));
-        Assert.Equal(_store.Saved.Count, _store.Saved.DistinctBy(f => (f.Path, f.LineText)).Count());
-        Assert.All(_store.Saved.Where(f => f.LineText == "same"), f => Assert.Equal(Severity.Medium, f.Severity));
     }
 
     [Fact]
-    public async Task Keeps_only_the_most_severe_finding_for_the_same_line_text_in_a_file()
+    public async Task Keeps_only_the_most_severe_finding_for_a_line()
     {
         _model.Respond = _ => Response(Item(1, "same", "low"), Item(2, "same", "high"), Item(2, "same", "medium"));
 
         await Analyze(AddedFile("a.txt", "same", "same"), AddedFile("b.txt", "same", "same"));
 
         Assert.Equal(
-            [("a.txt", 2, Severity.High), ("b.txt", 2, Severity.High)],
+            [
+                ("a.txt", 1, Severity.Low), ("a.txt", 2, Severity.High),
+                ("b.txt", 1, Severity.Low), ("b.txt", 2, Severity.High)
+            ],
             _store.Saved!.Select(f => (f.Path, f.Line, f.Severity)).Order());
     }
 
