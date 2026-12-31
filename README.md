@@ -102,3 +102,7 @@ cd web && npm ci && npm run dev
 | `web` | React dashboard |
 | `tests` | .NET tests |
 | `docs` | Specification, setup guide and smoke-test results |
+
+## License
+
+[MIT](LICENSE)
